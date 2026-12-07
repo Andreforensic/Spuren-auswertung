@@ -937,11 +937,13 @@ function tagBox(t,x,y,col,fs,dot){cx.font=`600 ${fs}px IBM Plex Sans,sans-serif`
  cx.fillStyle=col;cx.fillRect(x,y-fs-4,tw+10,fs+8);cx.fillStyle='#fff';cx.fillText(t,x+5,y);if(dot){const dw=cx.measureText('●').width;cx.fillStyle=dot;cx.fillText('●',x+5,y);}}
 const MAT={Latex:'Latex',Nitril:'Nitril',Leder:'Leder',Strick:'Strick',Baumwolle:'Baumwolle/Stoff',Noppen:'Noppen-Arbeitshandschuh',Gummi:'Gummi mit Profil'};
 const GRPL={'fein/glatt':'Glatter/feiner Handschuh (Latex, Nitril oder Leder)',Textil:'Textilhandschuh (Strick/Stoff)',Noppen:'Noppen-Arbeitshandschuh',Gummiprofil:'Gummihandschuh mit Profil'};
-function glVerdict(g){const P=Object.entries(g.probs||{}).filter(([k])=>k!=='Leer').sort((a,b)=>b[1]-a[1]),G=Object.entries(g.groups||{}).filter(([k])=>k!=='keine Spur').sort((a,b)=>b[1]-a[1]);
- const m=P[0]||['',0],gr=G[0]||['',0];
- if(m[1]>=0.8)return{sure:true,short:MAT[m[0]]||m[0],text:MAT[m[0]]||m[0],why:`Material-Ähnlichkeit ${Math.round(m[1]*100)} % (Schwelle 80 %). Im Test war diese Aussage ab 80 % in 10 von 10 Fällen richtig.`};
- if(gr[1]>=0.8)return{sure:true,short:gr[0],text:GRPL[gr[0]]||gr[0],why:`Gruppe ${Math.round(gr[1]*100)} % (Schwelle 80 %). Im Test ab 80 % in 35 von 37 Fällen richtig. Das genaue Material ist nicht bestimmbar.`};
- return{sure:false,short:'nicht bestimmbar',text:'Handschuhtyp nicht bestimmbar',why:`Keine Gruppe erreicht 80 % (höchste: ${GRPL[gr[0]]||gr[0]} ${Math.round(gr[1]*100)} %). Keine Aussage für die Fahndung.`};}
+const G3={Latex:'Einweg',Nitril:'Einweg',Gummi:'Einweg',Leder:'Leder',Strick:'Stoff',Baumwolle:'Stoff',Noppen:'Stoff'};
+const G3L={Einweg:'Einweghandschuh (Latex/Nitril) oder Gummihandschuh',Leder:'Lederhandschuh',Stoff:'Stoff-/Textilhandschuh (inkl. Arbeitshandschuh)'};
+function glVerdict(g){const p=g.probs||{},s={Einweg:0,Leder:0,Stoff:0};let tot=0;for(const k in p){if(G3[k]){s[G3[k]]+=p[k];tot+=p[k];}}
+ if(!tot)return{sure:false,short:'nicht bestimmbar',text:'Handschuhtyp nicht bestimmbar',why:'Keine Handschuhstruktur erkennbar.'};
+ for(const k in s)s[k]/=tot;const b=Object.entries(s).sort((a,c)=>c[1]-a[1])[0];
+ if(b[1]>=0.8)return{sure:true,short:b[0],text:G3L[b[0]],why:`Sicherheit ${Math.round(b[1]*100)} % (Schwelle 80 %). Im Test ab 80 % in 27 von 31 Fällen richtig.${b[0]==='Einweg'?' Achtung: Lederspuren wurden im Test teils als Einweg eingeordnet – Leder ist noch nicht an echten Spuren gelernt.':''}`};
+ return{sure:false,short:'nicht bestimmbar',text:'Handschuhtyp nicht bestimmbar',why:`Keine Gruppe erreicht 80 % (Einweg ${Math.round(s.Einweg*100)} %, Leder ${Math.round(s.Leder*100)} %, Stoff ${Math.round(s.Stoff*100)} %). Keine Aussage für die Fahndung.`};}
 function render(){if(!work)return;const{w,h}=work;cv.width=w;cv.height=h;const fs=Math.max(13,Math.round(Math.max(w,h)/55));
  if(sres){cx.drawImage(work.oc,0,0);renderS(fs);return;}
  if(!res)return;
