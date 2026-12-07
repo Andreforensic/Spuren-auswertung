@@ -130,6 +130,7 @@ h2{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600}
  <div class="ctl">
   <div class="row"><button id="lvTorch" hidden>Licht aus</button>
    <select id="lvCh" aria-label="Farbkanal"><option value="auto">Kanal: Auto</option><option value="gray">Grau</option><option value="r">Rot</option><option value="g">Grün</option><option value="b">Blau</option></select>
+   <select id="lvZoom" aria-label="Zoom" hidden><option value="1">Zoom 1×</option><option value="2" selected>Zoom 2×</option><option value="3">Zoom 3×</option></select>
    <select id="lvAvg" aria-label="Mittelung"><option value="1">1 Bild</option><option value="5" selected>5 Bilder mitteln</option><option value="10">10 Bilder mitteln</option></select>
    <button id="lvShot" aria-label="Auslösen"></button></div>
   <div class="row"><label><input type="checkbox" id="lvAuto" checked>Auto-Auslöser</label><label><input type="checkbox" id="lvFilt">Filtervorschau</label><label><input type="checkbox" id="lvOrig" checked>Original mitspeichern</label></div>
@@ -1015,6 +1016,9 @@ async function liveOpen(){
  let caps={};try{caps=LV.track.getCapabilities?LV.track.getCapabilities():{};}catch(e){}
  $('lvTorch').hidden=!caps.torch;
  if(caps.exposureCompensation){const e=$('lvExp');e.min=caps.exposureCompensation.min;e.max=caps.exposureCompensation.max;e.step=caps.exposureCompensation.step||0.1;e.value=0;$('lvExpL').hidden=false;}
+ if(caps.zoom&&caps.zoom.max>=1.5){const z=$('lvZoom');z.hidden=false;for(const o of z.options)o.disabled=+o.value>caps.zoom.max+0.01||+o.value<caps.zoom.min-0.01;
+  let want=2;try{const s=localStorage.getItem('lvZoom');if(s)want=+s;}catch(e){}want=Math.min(caps.zoom.max,Math.max(caps.zoom.min,want));z.value=String(Math.round(want));
+  LV.track.applyConstraints({advanced:[{zoom:want}]}).catch(()=>{});}else $('lvZoom').hidden=true;
  if(caps.focusMode&&caps.focusMode.includes('continuous'))LV.track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
  const st=LV.track.getSettings?LV.track.getSettings():{};$('lvInfo').textContent=`${st.width||'?'}×${st.height||'?'} px${window.ImageCapture?' · Foto-Modus verfügbar':''}`;
  LV.ok=0;LV.prev=null;LV.maxSharp=[];LV.chT=0;clearInterval(LV.timer);LV.timer=setInterval(liveTick,150);}
@@ -1068,6 +1072,7 @@ async function liveShoot(){if(LV.busy)return;LV.busy=true;const v=$('lvV'),W=v.v
  LV.busy=false;}
 $('liveBtn').onclick=liveOpen;$('lvClose').onclick=liveClose;$('lvMenu').onclick=e=>{e.stopPropagation();liveClose();};$('lvMenu').addEventListener('pointerdown',e=>e.stopPropagation());$('lvShot').onclick=liveShoot;
 $('lvTorch').onclick=()=>{LV.torch=!LV.torch;LV.track.applyConstraints({advanced:[{torch:LV.torch}]}).catch(()=>{});$('lvTorch').textContent=LV.torch?'Licht an':'Licht aus';};
+$('lvZoom').onchange=()=>{const z=+$('lvZoom').value;try{localStorage.setItem('lvZoom',z);}catch(e){}LV.track&&LV.track.applyConstraints({advanced:[{zoom:z}]}).catch(()=>{});};
 $('lvExp').oninput=()=>LV.track&&LV.track.applyConstraints({advanced:[{exposureCompensation:+$('lvExp').value}]}).catch(()=>{});
 $('lvVw').addEventListener('pointerdown',e=>{if(!LV.track)return;const r=$('lvV').getBoundingClientRect();const pt={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
  LV.track.applyConstraints({advanced:[{pointsOfInterest:[pt],focusMode:'single-shot'}]}).then(()=>setTimeout(()=>LV.track&&LV.track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{}),1500)).catch(()=>{});});
