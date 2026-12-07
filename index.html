@@ -1035,13 +1035,17 @@ function liveTick(){const v=$('lvV');if(LV.busy||!v.videoWidth)return;
  LV.maxSharp.push(sharp);if(LV.maxSharp.length>20)LV.maxSharp.shift();const mx=Math.max(...LV.maxSharp);
  const finger=tab==='F',cl=finger?clar(g):1;
  const Q={ruhe:mot<0.12,belichtung:hi/n<0.02&&lo/n<0.05&&m>40&&m<225,kontrast:sd>14,schaerfe:sharp>=0.8*mx&&sharp>0.05,leisten:!finger||cl>0.35};
+ let dist=null;try{const st=LV.track.getSettings();if(typeof st.focusDistance==='number'&&st.focusDistance>0)dist=st.focusDistance;}catch(e){}
+ LV.dist=dist;
  let hint='Gut – halten …';
  if(!Q.ruhe)hint='Ruhig halten';else if(hi/n>=0.02)hint='Zu hell / spiegelt – Licht flacher halten';else if(m<=40||lo/n>=0.05)hint='Zu dunkel – Licht an';
+ else if(dist!==null&&dist<0.07)hint='Zu nah – etwas weiter weg (ca. 10–20 cm)';
+ else if(dist!==null&&finger&&dist>0.4)hint='Näher heran (ca. 10–20 cm)';
  else if(!Q.kontrast)hint='Zu wenig Kontrast – Licht seitlich (Streiflicht)';else if(!Q.schaerfe)hint='Unscharf – Abstand ändern oder antippen';else if(!Q.leisten)hint='Keine Leisten erkannt – näher heran, Spur mittig';
  const all=Object.values(Q).every(Boolean);LV.ok=all?LV.ok+1:0;
  $('lvHint').textContent=hint;$('lvBarF').style.width=Math.min(100,LV.ok/5*100)+'%';
  const lab={ruhe:'Ruhe',belichtung:'Belichtung',kontrast:'Kontrast',schaerfe:'Schärfe',leisten:'Leisten'};
- $('lvQ').innerHTML=Object.keys(Q).filter(k=>finger||k!=='leisten').map(k=>`<span><i style="background:${Q[k]?'#1f9d3a':'#d81e1e'}"></i>${lab[k]}</span>`).join('')+`<span style="color:#aaa">Kanal: ${{gray:'Grau',r:'Rot',g:'Grün',b:'Blau'}[LV.ch]}</span>`;
+ $('lvQ').innerHTML=Object.keys(Q).filter(k=>finger||k!=='leisten').map(k=>`<span><i style="background:${Q[k]?'#1f9d3a':'#d81e1e'}"></i>${lab[k]}</span>`).join('')+`<span style="color:#aaa">Kanal: ${{gray:'Grau',r:'Rot',g:'Grün',b:'Blau'}[LV.ch]}</span><span style="color:#aaa">Abstand: ${dist!==null?(dist<1?Math.round(dist*100)+' cm (ca.)':dist.toFixed(1)+' m (ca.)'):'vom Handy nicht gemeldet'}</span>`;
  // Filtervorschau
  const c=$('lvC');if($('lvFilt').checked){c.width=W;c.height=H;const gg=new Float32Array(W*H);for(let i=0;i<W*H;i++)gg[i]=chanOf(d,4*i,LV.ch);const e=MC_.clahe(gg,W,H,3);const im=lvAx.createImageData(W,H);
   for(let i=0;i<W*H;i++){const v2=$('inv').checked?255-e[i]:e[i];im.data[4*i]=im.data[4*i+1]=im.data[4*i+2]=v2;im.data[4*i+3]=255;}c.getContext('2d').putImageData(im,0,0);c.hidden=false;}else c.hidden=true;
