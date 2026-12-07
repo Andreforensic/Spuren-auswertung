@@ -81,7 +81,25 @@ h2{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600}
    <label class="btn" id="pickL">Bild wählen<input type="file" accept="image/*" id="pick"></label>
   </div>
   <p class="hint" id="step">Zuerst die Spurart wählen.</p>
+  <div class="row" style="margin-top:8px"><button id="collBtn">Vergleichssammlung (Handschuhe) <span id="collN"></span></button></div>
  </div>
+<div class="box" id="collBox" hidden style="grid-column:1/-1">
+  <h2 style="font-size:15px;color:var(--ink)">Vergleichssammlung Handschuhspuren</h2>
+  <p class="hint" style="margin-top:0">Je Handschuh: Angaben eintragen, dann alle Abdrücke dieses Handschuhs aufnehmen oder auswählen. Gleicher Abstand und gleiches Licht wie bei den Tatortspuren, Maßstab ins Bild. Die Bilder bleiben auf diesem Gerät.</p>
+  <div style="display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+   <label class="f">Typ<select id="cTyp" style="font:16px 'IBM Plex Sans',sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option>Latex</option><option>Nitril</option><option>Vinyl</option><option>Leder</option><option>Stoff/Strick</option><option>Arbeitshandschuh Noppen</option><option>Gummi</option><option>Sonstiges</option></select></label>
+   <label class="f">Handschuh-Nr.<input id="cNr" type="text" placeholder="z. B. H12" style="font:16px 'IBM Plex Sans',sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)"></label>
+   <label class="f" style="grid-column:1/-1">Bezeichnung / Hersteller<input id="cName" type="text" placeholder="z. B. Ansell TouchNTuff, blau" style="font:16px 'IBM Plex Sans',sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)"></label>
+  </div>
+  <div class="row" style="margin-top:10px"><label class="btn pri">Abdruck fotografieren<input type="file" accept="image/*" capture="environment" id="cCam"></label><label class="btn">Abdrücke wählen<input type="file" accept="image/*" multiple id="cPick"></label></div>
+  <p class="hint" id="cMsg"></p>
+  <ul class="list" id="cList"></ul>
+  <div class="row" style="margin-top:10px"><button id="cTest">Selbsttest</button><button id="cExp">Sammlung sichern</button><label class="btn">Sammlung laden<input type="file" accept=".json,application/json" id="cImp"></label><button id="cDel">Alles löschen</button></div>
+  <p class="hint" id="cTestRes"></p>
+ </div>
+<div id="cmpView" hidden style="position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);color:#fff;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:12px;gap:8px">
+ <b id="cmpT"></b><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;min-height:0"><div style="display:grid;grid-template-rows:auto minmax(0,1fr)"><small>Tatortspur</small><img id="cmpA" style="width:100%;height:100%;object-fit:contain;background:#222"></div><div style="display:grid;grid-template-rows:auto minmax(0,1fr)"><small>Referenz</small><img id="cmpB" style="width:100%;height:100%;object-fit:contain;background:#222"></div></div>
+ <button id="cmpX">Schließen</button></div>
 <div class="stage" id="stage">
  <div class="empty" id="empty">
   <svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M30 92c-8-14-10-32 0-48 10-15 28-22 44-17 18 6 28 24 26 44"/><path d="M42 98c-8-14-8-34 4-46 10-10 26-10 34 0 9 11 8 26 6 40"/><path d="M56 104c-6-14-8-30 2-40 6-6 16-4 18 6 3 13-2 24-2 34"/><path d="M68 70c2 12 0 22-2 32"/><circle cx="74" cy="27" r="6" stroke="#d81e1e"/><rect x="58" y="58" width="11" height="11" stroke="#1f5fe0"/></svg>
@@ -95,6 +113,7 @@ h2{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600}
   <div class="count"><span class="big" id="nP">0</span><div class="legend" id="legF"><b>Daktspuren</b><span><span id="total">0</span> Minutien gesamt</span><span><i class="dot"></i><span id="nE">0</span> Endungen · <i class="sq"></i><span id="nB">0</span> Gabelungen</span></div><div class="legend" id="legH" hidden><b>Handschuhspuren</b><span>bestimmbar (ab 80 %)</span></div></div>
   <ul class="list" id="plist"></ul>
   <ul class="list" id="glist"></ul>
+  <div id="hitBox" hidden><h2 style="margin-top:12px">Ähnlichste Referenzen aus der Sammlung</h2><ul class="list" id="hitList"></ul><p class="hint">Reihenfolge nach Mustervergleich. Entscheidung nur durch Gegenüberstellung (antippen). Ist der Handschuh nicht in der Sammlung, sind auch die besten Treffer falsch.</p></div>
   <div id="xhint" hidden style="border:2px solid #f08a00;border-radius:8px;padding:10px;margin:10px 0"><b id="xhT"></b><div class="row" style="margin-top:8px"><button id="xhB"></button></div></div>
   <p class="hint" id="meta"></p><p class="warn" id="warn"></p>
   <div class="row" style="margin-top:10px"><button id="copy">Ergebnis kopieren</button><button id="undo" disabled>Rückgängig</button><button id="save" hidden>Bild speichern</button></div>
@@ -679,6 +698,54 @@ const MC = (() => {
       for (let y = Y; y < Y + st && y < h; y++) for (let x = X; x < X + st && x < w; x++) { out[y * w + x] = 1; perMap[y * w + x] = rad[b]; } }
     return { mask: out, perMap };
   }
+  // ---------- Muster-Fingerabdruck für den Sammlungsvergleich ----------
+  function lbpHist(g, w, h, msk, mid, x0, y0, x1, y1, R) {
+    // rotationsinvariantes, gleichförmiges LBP (8 Nachbarn, Radius R): 10 Klassen
+    const H = new Float64Array(10); let n = 0; const st = Math.max(1, Math.floor(Math.sqrt((x1 - x0) * (y1 - y0) / 40000)));
+    const ox = [], oy = []; for (let k = 0; k < 8; k++) { ox.push(Math.round(R * Math.cos(k * Math.PI / 4))); oy.push(Math.round(R * Math.sin(k * Math.PI / 4))); }
+    for (let y = Math.max(R, y0); y < Math.min(h - R, y1); y += st) for (let x = Math.max(R, x0); x < Math.min(w - R, x1); x += st) {
+      const i = y * w + x; if (msk && msk[i] !== mid) continue; const c = g[i]; let bits = 0, ones = 0, tr = 0, prev = g[(y + oy[7]) * w + x + ox[7]] >= c ? 1 : 0;
+      for (let k = 0; k < 8; k++) { const b = g[(y + oy[k]) * w + x + ox[k]] >= c ? 1 : 0; ones += b; if (b !== prev) tr++; prev = b; }
+      H[tr <= 2 ? ones : 9]++; n++; }
+    for (let k = 0; k < 10; k++) H[k] = n ? H[k] / n : 0; return Array.from(H);
+  }
+  function radialSpectrum(g, w, h, cx, cy, N, msk, mid) {
+    const p = new Float32Array(N * N); let mean = 0, cnt = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const xx = Math.min(w - 1, Math.max(0, cx - N / 2 + x)), yy = Math.min(h - 1, Math.max(0, cy - N / 2 + y)), j = yy * w + xx; p[y * N + x] = (!msk || msk[j] === mid) ? g[j] : NaN; if (!isNaN(p[y * N + x])) { mean += g[j]; cnt++; } }
+    mean /= Math.max(1, cnt);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, wv = (0.5 - 0.5 * Math.cos(2 * Math.PI * (x + 0.5) / N)) * (0.5 - 0.5 * Math.cos(2 * Math.PI * (y + 0.5) / N)); p[i] = (isNaN(p[i]) ? 0 : p[i] - mean) * wv; }
+    const P = power2d(p, N), c = N / 2, B = 20, bins = new Float64Array(B), lo = Math.log(2), hi = Math.log(N / 2);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot(x - c, y - c); if (r < 2 || r >= N / 2) continue; const k = Math.min(B - 1, Math.floor((Math.log(r) - lo) / (hi - lo) * B)); bins[k] += P[y * N + x]; }
+    let t = 0; for (const v of bins) t += v; const spec = Array.from(bins, v => Math.log(1e-6 + v / (t || 1)));
+    // feines Radialprofil, gegen den 1/f-Abfall normiert -> stärkste Musterfrequenz
+    const prof = new Float64Array(N / 2), cnt2 = new Float64Array(N / 2);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.round(Math.hypot(x - c, y - c)); if (r < N / 2) { prof[r] += P[y * N + x]; cnt2[r]++; } }
+    let best = 0, br = 0; const rA = Math.max(3, Math.round(N / 48)), rB = Math.round(N / 5); for (let r = rA; r <= rB; r++) { const f = k => prof[k] / cnt2[k] * k; const sm = (f(r - 1) + f(r) + f(r + 1)) / 3; if (sm > best) { best = sm; br = r; } }
+    if (br === rA || br === rB) br = 0;
+    spec.per = br ? N / br : 0; return spec;
+  }
+  // Deskriptor je Spurbereich (oder ganzes Bild, wenn kein Bereich gefunden)
+  function patternDescriptors(gray, w, h) {
+    const GD = gloveDetect(gray, w, h, null), g = despeckle(gray, w, h), out = [];
+    const regs = GD.gloves.length ? GD.gloves : [{ id: 0, x0: Math.round(w * 0.15), y0: Math.round(h * 0.15), x1: Math.round(w * 0.85), y1: Math.round(h * 0.85), F: null, whole: true }];
+    for (const q of regs) {
+      const msk = q.whole ? null : GD.lab, mid = q.id, cx = (q.x0 + q.x1) >> 1, cy = (q.y0 + q.y1) >> 1, N = Math.min(w, h) >= 256 ? 256 : 128;
+      const ct = classifyTexture(g, w, h, cx, cy, N, msk, mid);
+      const sp = radialSpectrum(g, w, h, cx, cy, N, msk, mid);
+      out.push({ box: [q.x0, q.y0, q.x1, q.y1], whole: !!q.whole, area: q.area || 0, per: sp.per, dirs: ct.noise ? 0 : (ct.dirs || 0),
+        spec: Array.from(sp), lbp1: lbpHist(g, w, h, msk, mid, q.x0, q.y0, q.x1, q.y1, 1), lbp2: lbpHist(blur(g, w, h, 1), w, h, msk, mid, q.x0, q.y0, q.x1, q.y1, 3),
+        F: q.F ? GLM.keys.map(k => (q.F[k] - GLM.mu[k]) / GLM.sd[k]) : null });
+    }
+    return out;
+  }
+  function descDist(a, b) {
+    let ds = 0; for (let i = 0; i < a.spec.length; i++) ds += Math.abs(a.spec[i] - b.spec[i]); ds /= a.spec.length;
+    const chi = (p, q) => { let s = 0; for (let i = 0; i < p.length; i++) { const t = p[i] + q[i]; if (t > 0) s += (p[i] - q[i]) ** 2 / t; } return s; };
+    let df = 0; if (a.F && b.F) { for (let i = 0; i < a.F.length; i++) df += (a.F[i] - b.F[i]) ** 2; df = Math.sqrt(df) / Math.sqrt(a.F.length); }
+    // Musterabstand: stärkstes Merkmal bei gemusterten Handschuhen
+    let dp; if (a.per && b.per) dp = Math.abs(Math.log(a.per / b.per)) * 6 + 0.4 * Math.abs(Math.min(3, a.dirs) - Math.min(3, b.dirs)); else if (!a.per && !b.per) dp = 0; else dp = 2.5;
+    return dp + 0.15 * ds + 1.0 * chi(a.lbp2, b.lbp2) + 0.8 * df;
+  }
   function analyze(gray, w, h, opt) {
     const t0 = Date.now(), invert = !!opt.invert, strict = opt.strict || 1, n = w * h;
     let per = opt.period || estimatePeriodSpectral(gray, w, h) || estimatePeriod(gray, w, h, invert);
@@ -875,7 +942,7 @@ const MC = (() => {
     const tenStrong = l10 < maxLag && ac[l10] > 1.3 * ac[Math.round(per * 9)] && ac[l10] > 1.3 * ac[Math.min(maxLag, Math.round(per * 11))];
     return { per, tenStrong, strength: ac[pk[0]] / ac[0] };
   }
-  return { gloveDetect, despeckle, clahe, orientation, analyze, tickPeriod, classifyTexture, shoe, singular, gabor, blur };
+  return { patternDescriptors, descDist, gloveDetect, despeckle, clahe, orientation, analyze, tickPeriod, classifyTexture, shoe, singular, gabor, blur };
 })();
 
 </script>
@@ -886,13 +953,13 @@ const cv=$('cv'),cx=cv.getContext('2d');
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 let tabSet=false,origBlob=null,srcKind='file',capInfo='',autoCal=null,img=null,tab='F',res=null,sres=null,work=null,view='O',mode='del',hist=[],cal=null,calPts=[],calMode=false,ovC=null;
 let worker=null;
-try{const src=$('core').textContent+';onmessage=e=>{const{id,k,g,w,h,o}=e.data;postMessage({id,r:k==="S"?MC.shoe(g,w,h,o):MC.analyze(g,w,h,o)});}';
+try{const src=$('core').textContent+';onmessage=e=>{const{id,k,g,w,h,o}=e.data;postMessage({id,r:k==="S"?MC.shoe(g,w,h,o):k==="P"?MC.patternDescriptors(g,w,h):MC.analyze(g,w,h,o)});}';
  worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));}catch(e){}
 let MCm=null,rid=0,gen=0;const pend=new Map();if(worker)worker.onmessage=e=>{const f=pend.get(e.data.id);pend.delete(e.data.id);if(f)f(e.data.r);};
 function run(k,g,w,h,o){return new Promise(ok=>{
  if(worker){const id=++rid;pend.set(id,ok);worker.postMessage({id,k,g,w,h,o});return;}
  if(!MCm)MCm=new Function($('core').textContent+';return MC')();
- setTimeout(()=>ok(k==='S'?MCm.shoe(g,w,h,o):MCm.analyze(g,w,h,o)),30);});}
+ setTimeout(()=>ok(k==='S'?MCm.shoe(g,w,h,o):k==='P'?MCm.patternDescriptors(g,w,h):MCm.analyze(g,w,h,o)),30);});}
 function grayAt(sc){const w=Math.max(16,Math.round(img.width*sc)),h=Math.max(16,Math.round(img.height*sc));
  const oc=document.createElement('canvas');oc.width=w;oc.height=h;const o=oc.getContext('2d');o.drawImage(img,0,0,w,h);
  const d=o.getImageData(0,0,w,h).data,g=new Float32Array(w*h);for(let i=0;i<w*h;i++)g[i]=.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2];return{g,w,h,oc,sc};}
@@ -907,6 +974,7 @@ async function goF(){const my=++gen;busy(true,'Suche Spuren …');const o={inver
   $('step').textContent=MODEHINT.H;$('meta').textContent=capInfo+`${r.ms} ms`;showBar();
   $('warn').textContent=!r.gloves.some(g=>glVerdict(g).sure)?'Keine bestimmbare Handschuhspur – Licht flacher von der Seite oder näher heran.':'';render();
 
+  showHits();
   // Gegenprüfung: Papillarleisten?
   const rp=await run('F',G1.g,G1.w,G1.h,{noGloves:true,invert:$('inv').checked});if(my!==gen)return;
   const nm=rp.minutiae.length;if(rp.prints.length&&nm>=8)xHint(`Hinweis: Papillarleisten erkannt (${rp.prints.length} Bereich(e), ${nm} Minutien). Möglicherweise eine Daktspur – oder Leisten durch einen dünnen Handschuh durchgedrückt.`,'Als Daktspur auswerten','F');
@@ -1051,6 +1119,50 @@ $('sbYes').onclick=saveAll;
 $('sbNo').onclick=()=>{$('saveBar').hidden=true;$('step').textContent='Verworfen.';if(srcKind==='live'&&top_)liveOpen();};
 const saveImg=()=>{cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='spur_'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.png';document.body.appendChild(a);a.click();a.remove();});};
 $('save').onclick=saveImg;$('save2').onclick=saveImg;
+// ---------- Vergleichssammlung ----------
+let DB=null;const refs=[];
+function dbOpen(){return new Promise(ok=>{try{const rq=indexedDB.open('spurenSammlung',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('refs',{keyPath:'id'});rq.onsuccess=()=>{DB=rq.result;ok(DB);};rq.onerror=()=>ok(null);}catch(e){ok(null);}});}
+async function dbLoad(){await dbOpen();if(!DB)return;await new Promise(ok=>{const t=DB.transaction('refs','readonly').objectStore('refs').getAll();t.onsuccess=()=>{refs.length=0;refs.push(...t.result);ok();};t.onerror=()=>ok();});collRender();}
+function dbPut(r){return new Promise(ok=>{if(!DB)return ok();const t=DB.transaction('refs','readwrite');t.objectStore('refs').put(r);t.oncomplete=ok;t.onerror=ok;});}
+function dbClear(){return new Promise(ok=>{if(!DB)return ok();const t=DB.transaction('refs','readwrite');t.objectStore('refs').clear();t.oncomplete=ok;t.onerror=ok;});}
+function collRender(){$('collN').textContent=refs.length?`(${refs.length})`:'';const by={};for(const r of refs){const k=r.typ+'|'+r.nr+'|'+r.name;(by[k]=by[k]||[]).push(r);}
+ $('cList').innerHTML=Object.entries(by).map(([k,v])=>{const[t,n,nm]=k.split('|');return `<li><b>${esc(n||'ohne Nr.')}</b> · ${esc(t)}${nm?' · '+esc(nm):''}<small>${v.length} Abdruck/Abdrücke</small></li>`;}).join('')||'<li><small>Noch keine Referenzen.</small></li>';}
+function thumbOf(src,max){const s=Math.min(1,max/Math.max(src.width,src.height)),c=document.createElement('canvas');c.width=Math.round(src.width*s);c.height=Math.round(src.height*s);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.8);}
+function grayOf(src,max){const s=Math.min(1,max/Math.max(src.width,src.height)),w=Math.round(src.width*s),h=Math.round(src.height*s),c=document.createElement('canvas');c.width=w;c.height=h;const o=c.getContext('2d');o.drawImage(src,0,0,w,h);const d=o.getImageData(0,0,w,h).data,g=new Float32Array(w*h);for(let i=0;i<w*h;i++)g[i]=.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2];return{g,w,h};}
+function loadImg(f){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=URL.createObjectURL(f);});}
+async function addRefs(files){const typ=$('cTyp').value,nr=$('cNr').value.trim(),name=$('cName').value.trim();if(!nr){$('cMsg').textContent='Bitte zuerst eine Handschuh-Nr. eintragen – sie verbindet die Abdrücke eines Handschuhs.';return;}
+ let k=0;for(const f of files){k++;$('cMsg').textContent=`Verarbeite ${k}/${files.length} …`;try{const im=await loadImg(f),G=grayOf(im,1000),d=await run('P',G.g,G.w,G.h,{});
+  const r={id:Date.now()+'_'+Math.random().toString(36).slice(2,7),typ,nr,name,file:f.name||'',thumb:thumbOf(im,480),desc:d,date:new Date().toISOString()};refs.push(r);await dbPut(r);}catch(e){}}
+ $('cMsg').textContent=`${files.length} Abdruck/Abdrücke für ${nr} gespeichert. Nächster Handschuh: Nr. ändern und weiter.`;collRender();}
+$('cCam').onchange=e=>{if(e.target.files.length)addRefs([...e.target.files]);e.target.value='';};
+$('cPick').onchange=e=>{if(e.target.files.length)addRefs([...e.target.files]);e.target.value='';};
+$('collBtn').onclick=()=>{$('collBox').hidden=!$('collBox').hidden;if(!$('collBox').hidden)$('collBox').scrollIntoView({behavior:'smooth'});};
+function refDist(qd,r){let best=1e9;for(const a of r.desc)best=Math.min(best,MCx().descDist(qd,a));return best;}
+function MCx(){return MCm||(MCm=new Function($('core').textContent+';return MC')());}
+$('cTest').onclick=()=>{const R=refs.filter(r=>r.nr);const G=[...new Set(R.map(r=>r.nr))];if(R.length<4||G.length<2){$('cTestRes').textContent='Für den Selbsttest mindestens 2 Handschuhe mit je 2 Abdrücken erfassen.';return;}
+ $('cTestRes').textContent='Selbsttest läuft …';setTimeout(()=>{let t1=0,t5=0,ty=0,n=0;
+ for(const q of R){const others=R.filter(o=>o!==q);if(!others.some(o=>o.nr===q.nr))continue;n++;
+  const qd=q.desc.slice().sort((a,b)=>b.area-a.area)[0],by={};
+  for(const o of others){const d=refDist(qd,o);if(!(o.nr in by)||d<by[o.nr].d)by[o.nr]={d,typ:o.typ};}
+  const rk=Object.entries(by).sort((a,b)=>a[1].d-b[1].d);if(rk[0][0]===q.nr)t1++;if(rk.slice(0,5).some(x=>x[0]===q.nr))t5++;if(rk[0][1].typ===q.typ)ty++;}
+ const g=G.length,p1=Math.round(100/g),p5=Math.round(Math.min(1,5/g)*100);
+ $('cTestRes').textContent=n?`Selbsttest: ${n} Abdrücke, ${g} Handschuhe. Richtiger Handschuh auf Platz 1: ${t1} von ${n} (${Math.round(t1/n*100)} %, Zufall ${p1} %). Unter den ersten 5: ${t5} (${Math.round(t5/n*100)} %, Zufall ${p5} %). Richtiger Typ auf Platz 1: ${ty} (${Math.round(ty/n*100)} %).${g<10?' Aussagekräftig erst ab etwa 10 Handschuhen.':''}`:'Für den Selbsttest braucht jeder Handschuh mindestens 2 Abdrücke.';},30);};
+$('cExp').onclick=()=>{const b=new Blob([JSON.stringify({v:1,refs})],{type:'application/json'});dl(b,'vergleichssammlung_'+new Date().toISOString().slice(0,10)+'.json');};
+$('cImp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());let n=0;for(const r of j.refs||[]){if(!refs.some(x=>x.id===r.id)){refs.push(r);await dbPut(r);n++;}}$('cMsg').textContent=`${n} Referenzen geladen.`;collRender();}catch(err){$('cMsg').textContent='Datei konnte nicht gelesen werden.';}};
+$('cDel').onclick=async()=>{if($('cDel').dataset.c!=='1'){$('cDel').dataset.c='1';$('cDel').textContent='Wirklich alles löschen?';setTimeout(()=>{$('cDel').dataset.c='';$('cDel').textContent='Alles löschen';},4000);return;}await dbClear();refs.length=0;collRender();$('cDel').dataset.c='';$('cDel').textContent='Alles löschen';};
+async function showHits(){if(!refs.length||tab!=='H'||!work){$('hitBox').hidden=true;return;}
+ const d=await run('P',Float32Array.from(work.g?work.g:grayAt(Math.min(1,1000/Math.max(img.width,img.height))).g),work.w,work.h,{});if(!d.length){$('hitBox').hidden=true;return;}
+ const qd=d.slice().sort((a,b)=>b.area-a.area)[0];
+ const by={};for(const r of refs){const dd=refDist(qd,r);const k=r.nr+'|'+r.typ;if(!by[k]||dd<by[k].d)by[k]={r,d:dd};}
+ const rk=Object.values(by).sort((a,b)=>a.d-b.d).slice(0,10),d0=rk[0].d,dm=rk[Math.min(rk.length-1,4)].d;
+ const clear=rk.length>2&&d0<0.8*dm;
+ $('hitList').innerHTML=(clear?'':'<li><small>Kein deutlicher Spitzenreiter – die Muster der ersten Treffer sind ähnlich weit entfernt.</small></li>')+rk.map((x,i)=>`<li data-i="${i}" style="display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;cursor:pointer"><img src="${x.r.thumb}" style="width:64px;height:64px;object-fit:cover;border-radius:6px"><span><b>${i+1}. ${esc(x.r.nr)}</b> · ${esc(x.r.typ)}${x.r.name?' · '+esc(x.r.name):''}<small>Musterabstand ${x.d.toFixed(2)}${i===0&&clear?' – deutlich näher als die übrigen':''}</small></span></li>`).join('');
+ $('hitBox').hidden=false;
+ [...$('hitList').querySelectorAll('li[data-i]')].forEach(li=>li.onclick=()=>{const x=rk[+li.dataset.i];const q=qd.box,c=document.createElement('canvas'),sx=work.w/work.w;c.width=q[2]-q[0];c.height=q[3]-q[1];c.getContext('2d').drawImage(work.oc,q[0],q[1],c.width,c.height,0,0,c.width,c.height);
+  $('cmpA').src=c.toDataURL('image/jpeg',0.9);$('cmpB').src=x.r.thumb;$('cmpT').textContent=`Platz ${+li.dataset.i+1}: ${x.r.nr} · ${x.r.typ}${x.r.name?' · '+x.r.name:''}`;$('cmpView').hidden=false;});}
+$('cmpX').onclick=()=>$('cmpView').hidden=true;
+dbLoad();
+
 // ---------- Live-Kamera ----------
 const LV={stream:null,track:null,timer:0,prev:null,ok:0,torch:false,ch:'gray',chT:0,maxSharp:[],busy:false};
 const lvAn=document.createElement('canvas'),lvAx=lvAn.getContext('2d',{willReadFrequently:true});
