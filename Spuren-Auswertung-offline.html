@@ -94,7 +94,7 @@ h2{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600}
   <div class="row" style="margin-top:10px"><label class="btn pri">Abdruck fotografieren<input type="file" accept="image/*" capture="environment" id="cCam"></label><label class="btn">Abdrücke wählen<input type="file" accept="image/*" multiple id="cPick"></label></div>
   <p class="hint" id="cMsg"></p>
   <ul class="list" id="cList"></ul>
-  <label class="f" style="margin-top:10px">Passwort für Sichern/Laden (mind. 8 Zeichen)<input id="cPw" type="password" autocomplete="new-password" style="font:16px 'IBM Plex Sans',sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)"></label>
+  <label class="f" style="margin-top:10px">Passwort für Sichern/Laden (optional, mind. 8 Zeichen)<input id="cPw" type="password" autocomplete="new-password" style="font:16px 'IBM Plex Sans',sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)"></label>
   <div class="row" style="margin-top:10px"><button id="cTest">Selbsttest</button><button id="cExp">Sammlung sichern</button><label class="btn">Sammlung laden<input type="file" accept=".json,application/json" id="cImp"></label><button id="cDel">Alles löschen</button></div>
   <p class="hint" id="cTestRes"></p>
  </div>
@@ -1152,7 +1152,9 @@ $('cTest').onclick=()=>{const R=refs.filter(r=>r.nr);const G=[...new Set(R.map(r
 const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s);};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function pwKey(pw,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
-$('cExp').onclick=async()=>{const pw=$('cPw').value;if(pw.length<8){$('cMsg').textContent='Zum Sichern bitte ein Passwort mit mindestens 8 Zeichen eingeben. Ohne Passwort wird nicht gesichert.';return;}
+$('cExp').onclick=async()=>{const pw=$('cPw').value;
+ if(!pw){dl(new Blob([JSON.stringify({v:1,refs})],{type:'application/json'}),'vergleichssammlung_'+new Date().toISOString().slice(0,10)+'.json');$('cMsg').textContent=`Sammlung gesichert (${refs.length} Referenzen, ohne Passwort).`;return;}
+ if(pw.length<8){$('cMsg').textContent='Passwort zu kurz (mind. 8 Zeichen) – oder Feld leer lassen für Sichern ohne Passwort.';return;}
  if(!crypto||!crypto.subtle){$('cMsg').textContent='Verschlüsselung in diesem Browser nicht verfügbar – Sichern abgebrochen.';return;}
  $('cMsg').textContent='Verschlüssele …';const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await pwKey(pw,salt);
  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify({v:1,refs})));
