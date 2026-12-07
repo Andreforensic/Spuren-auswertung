@@ -725,6 +725,7 @@ const MC = (() => {
     for (const P of prints) if (!P.overlap) P.ov = 0;
     for (const P of prints) { P.sing = sing.filter(q => q.s === P.id); P.pattern = P.overlap ? 'unbestimmt (Überlagerung)' : patternOf(P.sing, P, per); }
     // Plausibilität der Daktspuren: Rauschen/Untergrund aussortieren
+    let fabricN = 0;
     { const keep = new Set();
       const ps = prints.map(() => ({ s: 0, q: 0, n: 0, a: 0, c2: 0, s2: 0, edge: 0 }));
       for (let i = 0; i < n; i++) { const l = lab[i]; if (!l) continue; const o = ps[l - 1]; o.c2 += Math.cos(2 * phi[i]); o.s2 += Math.sin(2 * phi[i]); const x = i % w, y = (i / w) | 0; if (x < w * 0.04) o.edge |= 1; if (x > w * 0.96) o.edge |= 2; if (y < h * 0.04) o.edge |= 4; if (y > h * 0.96) o.edge |= 8; }
@@ -732,7 +733,7 @@ const MC = (() => {
       for (const P of prints) { const o = ps[P.id - 1], nm = M.filter(m => m.s === P.id).length, dens = nm / Math.max(1, P.size);
         const mu = o.n ? o.s / o.n : 0, cv = o.n ? Math.sqrt(Math.max(0, o.q / o.n - mu * mu)) / (mu || 1) : 1; P.q = +(o.n / Math.max(1, o.a)).toFixed(2); P.cv = +cv.toFixed(2);
         P.par = +(Math.hypot(o.c2, o.s2) / Math.max(1, o.a)).toFixed(3); const nEdge = [1, 2, 4, 8].filter(b => o.edge & b).length, nSing = sing.filter(q => q.s === P.id).length;
-        P.fabric = P.par > 0.9 && nEdge >= 2 && !nSing;
+        P.fabric = P.par > 0.9 && nEdge >= 2 && !nSing; if (P.fabric) fabricN++;
         P.ok = P.coh >= 0.5 && P.size >= 120 && dens <= 0.15 && P.q >= 0.5 && P.cv <= 0.25 && dens >= 0.002 && !P.fabric; if (typeof __DBG !== 'undefined') __DBG.push({ id: P.id, box: [P.x0, P.y0, P.x1, P.y1], coh: P.coh, size: P.size, dens: +dens.toFixed(3), q: P.q, cv: P.cv, ok: P.ok, par: P.par, fabric: P.fabric }); if (P.ok) keep.add(P.id); }
       M = M.filter(m => keep.has(m.s));
       const remap = new Map(); let nid = 0; const kept = prints.filter(P => P.ok);
@@ -749,7 +750,7 @@ const MC = (() => {
       const GD = gloveDetect(G.g, G.w, G.h, pm); gloves = GD.gloves.map(q => Object.assign({}, q, { x0: Math.round(q.x0 * rx), x1: Math.round(q.x1 * rx), y0: Math.round(q.y0 * ry), y1: Math.round(q.y1 * ry), area: Math.round(q.area * rx * ry) }));
       glab = new Int32Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) glab[y * w + x] = GD.lab[Math.min(G.h - 1, Math.floor(y / ry)) * G.w + Math.min(G.w - 1, Math.floor(x / rx))]; }
     else { const GD = gloveDetect(g, w, h, mask); gloves = GD.gloves; glab = GD.lab; }
-    return { minutiae: M, period: per, sing, mask, labels: lab, overlap: ov, enhanced: en, skeleton: sk, prints, gloves, gloveLab: glab, raw, ms: Date.now() - t0 };
+    return { fabric: fabricN, minutiae: M, period: per, sing, mask, labels: lab, overlap: ov, enhanced: en, skeleton: sk, prints, gloves, gloveLab: glab, raw, ms: Date.now() - t0 };
   }
   // Schuhspur: Sohlenumriss, Achse, Länge/Breite, Absatz, Profilelemente
   function shoe(gray, w, h, opt) {
@@ -911,7 +912,8 @@ async function goF(){const my=++gen;busy(true,'Suche Spuren …');const o={inver
  $('step').textContent='Fehltreffer antippen zum Entfernen; fehlende Minutien über „+ Endung/+ Gabelung“ ergänzen.';
  $('meta').textContent=capInfo+`Leistenabstand ≈ ${(r.period/sc).toFixed(1)} px im Foto · ${r.raw} Rohkandidaten gefiltert · ${r.ms} ms`;
  showBar();
- {const gs=r.gloves.filter(g=>glVerdict(g).sure);if(gs.length)xHint(`Hinweis: ${gs.length} Fläche(n) mit Handschuhstruktur erkannt (${gs.map(g=>glVerdict(g).text).join(', ')}). Möglicherweise eine Handschuhspur.`,'Als Handschuhspur auswerten','H');}
+ {const gs=r.gloves.filter(g=>glVerdict(g).sure);if(!gs.length&&r.fabric)xHint('Hinweis: Gleichmäßiges paralleles Linienmuster erkannt (z. B. Stoff, Köper) – das sind keine Papillarleisten. Möglicherweise eine Stoffhandschuh-Spur oder ein gemusterter Untergrund.','Als Handschuhspur auswerten','H');
+ if(gs.length)xHint(`Hinweis: ${gs.length} Fläche(n) mit Handschuhstruktur erkannt (${gs.map(g=>glVerdict(g).text).join(', ')}). Möglicherweise eine Handschuhspur.`,'Als Handschuhspur auswerten','H');}
  $('warn').textContent=!r.prints.length?'Keine Daktspur erkannt – Kontrast, Polarität (Einstellungen) oder Schärfe prüfen.':r.period/sc<4?'Leisten im Foto sehr eng – näher heranfotografieren.':'';
  render();}
 async function goS(){const my=++gen;busy(true,'Suche Sohle …');const M=Math.max(img.width,img.height),G=grayAt(Math.min(1,1000/M));
