@@ -94,6 +94,7 @@ h2{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600}
   <div class="row" style="margin-top:10px"><label class="btn pri">Abdruck fotografieren<input type="file" accept="image/*" capture="environment" id="cCam"></label><label class="btn">Abdrücke wählen<input type="file" accept="image/*" multiple id="cPick"></label></div>
   <p class="hint" id="cMsg"></p>
   <ul class="list" id="cList"></ul>
+  <label class="f" style="margin-top:10px">Passwort für Sichern/Laden (mind. 8 Zeichen)<input id="cPw" type="password" autocomplete="new-password" style="font:16px 'IBM Plex Sans',sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)"></label>
   <div class="row" style="margin-top:10px"><button id="cTest">Selbsttest</button><button id="cExp">Sammlung sichern</button><label class="btn">Sammlung laden<input type="file" accept=".json,application/json" id="cImp"></label><button id="cDel">Alles löschen</button></div>
   <p class="hint" id="cTestRes"></p>
  </div>
@@ -1148,8 +1149,19 @@ $('cTest').onclick=()=>{const R=refs.filter(r=>r.nr);const G=[...new Set(R.map(r
   const rk=Object.entries(by).sort((a,b)=>a[1].d-b[1].d);if(rk[0][0]===q.nr)t1++;if(rk.slice(0,5).some(x=>x[0]===q.nr))t5++;if(rk[0][1].typ===q.typ)ty++;}
  const g=G.length,p1=Math.round(100/g),p5=Math.round(Math.min(1,5/g)*100);
  $('cTestRes').textContent=n?`Selbsttest: ${n} Abdrücke, ${g} Handschuhe. Richtiger Handschuh auf Platz 1: ${t1} von ${n} (${Math.round(t1/n*100)} %, Zufall ${p1} %). Unter den ersten 5: ${t5} (${Math.round(t5/n*100)} %, Zufall ${p5} %). Richtiger Typ auf Platz 1: ${ty} (${Math.round(ty/n*100)} %).${g<10?' Aussagekräftig erst ab etwa 10 Handschuhen.':''}`:'Für den Selbsttest braucht jeder Handschuh mindestens 2 Abdrücke.';},30);};
-$('cExp').onclick=()=>{const b=new Blob([JSON.stringify({v:1,refs})],{type:'application/json'});dl(b,'vergleichssammlung_'+new Date().toISOString().slice(0,10)+'.json');};
-$('cImp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());let n=0;for(const r of j.refs||[]){if(!refs.some(x=>x.id===r.id)){refs.push(r);await dbPut(r);n++;}}$('cMsg').textContent=`${n} Referenzen geladen.`;collRender();}catch(err){$('cMsg').textContent='Datei konnte nicht gelesen werden.';}};
+const b64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s);};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function pwKey(pw,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+$('cExp').onclick=async()=>{const pw=$('cPw').value;if(pw.length<8){$('cMsg').textContent='Zum Sichern bitte ein Passwort mit mindestens 8 Zeichen eingeben. Ohne Passwort wird nicht gesichert.';return;}
+ if(!crypto||!crypto.subtle){$('cMsg').textContent='Verschlüsselung in diesem Browser nicht verfügbar – Sichern abgebrochen.';return;}
+ $('cMsg').textContent='Verschlüssele …';const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await pwKey(pw,salt);
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify({v:1,refs})));
+ dl(new Blob([JSON.stringify({v:2,enc:'AES-GCM-256/PBKDF2-SHA256-250k',salt:b64(salt),iv:b64(iv),data:b64(ct)})],{type:'application/json'}),'vergleichssammlung_'+new Date().toISOString().slice(0,10)+'.json');
+ $('cMsg').textContent=`Sammlung verschlüsselt gesichert (${refs.length} Referenzen). Passwort getrennt aufbewahren – ohne Passwort ist die Datei nicht lesbar.`;};
+$('cImp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{let j=JSON.parse(await f.text());
+ if(j.v===2){const pw=$('cPw').value;if(!pw){$('cMsg').textContent='Datei ist verschlüsselt – bitte zuerst das Passwort eingeben, dann erneut laden.';return;}
+  try{const key=await pwKey(pw,unb64(j.salt));const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(j.iv)},key,unb64(j.data));j=JSON.parse(new TextDecoder().decode(pt));}catch(err){$('cMsg').textContent='Falsches Passwort oder beschädigte Datei.';return;}}
+ let n=0;for(const r of j.refs||[]){if(!refs.some(x=>x.id===r.id)){refs.push(r);await dbPut(r);n++;}}$('cMsg').textContent=`${n} Referenzen geladen.`;collRender();}catch(err){$('cMsg').textContent='Datei konnte nicht gelesen werden.';}};
 $('cDel').onclick=async()=>{if($('cDel').dataset.c!=='1'){$('cDel').dataset.c='1';$('cDel').textContent='Wirklich alles löschen?';setTimeout(()=>{$('cDel').dataset.c='';$('cDel').textContent='Alles löschen';},4000);return;}await dbClear();refs.length=0;collRender();$('cDel').dataset.c='';$('cDel').textContent='Alles löschen';};
 async function showHits(){if(!refs.length||tab!=='H'||!work){$('hitBox').hidden=true;return;}
  const d=await run('P',Float32Array.from(work.g?work.g:grayAt(Math.min(1,1000/Math.max(img.width,img.height))).g),work.w,work.h,{});if(!d.length){$('hitBox').hidden=true;return;}
