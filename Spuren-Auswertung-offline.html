@@ -44,10 +44,11 @@ button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 6px;border-radius:4px;background:#f08a00;color:#000;margin-left:4px}.tag.g{background:#8a3ffc;color:#fff}
 #saveBar{position:sticky;bottom:0;z-index:20;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px max(4vw,14px) max(10px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 #saveBar button{min-height:52px;font-size:17px}
-#live{position:fixed;inset:0;background:#000;z-index:50;display:grid;grid-template-rows:minmax(0,1fr) auto;color:#fff}
+#live{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;background:#000;z-index:50;display:grid;grid-template-rows:minmax(0,1fr) auto;color:#fff}
 #live .vw{position:relative;overflow:hidden;touch-action:none}
 #live video,#live #lvC{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #live #lvC{pointer-events:none}
+#lvMenu{position:absolute;top:max(10px,env(safe-area-inset-top));right:10px;z-index:3;min-height:44px;padding:0 14px;border-radius:22px;background:rgba(0,0,0,.65)!important;color:#fff;border:1px solid #fff!important;font:600 16px "IBM Plex Sans",sans-serif}
 #lvHint{position:absolute;left:0;right:0;top:max(12px,env(safe-area-inset-top));text-align:center;font:600 22px/1.2 "IBM Plex Sans",sans-serif;text-shadow:0 1px 4px #000;padding:0 12px}
 #lvQ{position:absolute;left:10px;bottom:10px;display:grid;gap:3px;font-size:13px;background:rgba(0,0,0,.55);padding:8px 10px;border-radius:8px}
 #lvQ i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
@@ -124,7 +125,7 @@ h2{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600}
 </main>
 <div id="saveBar" hidden><button id="sbNo">Verwerfen</button><button class="pri" id="sbYes">Speichern</button></div>
 <div id="live" hidden>
- <div class="vw" id="lvVw"><video id="lvV" playsinline muted autoplay></video><canvas id="lvC"></canvas><div id="lvHint">Kamera startet …</div>
+ <div class="vw" id="lvVw"><video id="lvV" playsinline muted autoplay></video><canvas id="lvC"></canvas><button id="lvMenu">✕ Menü</button><div id="lvHint" style="padding-right:110px">Kamera startet …</div>
   <div id="lvQ"></div><div id="lvBar"><b id="lvBarF"></b></div></div>
  <div class="ctl">
   <div class="row"><button id="lvTorch" hidden>Licht aus</button>
@@ -1024,7 +1025,7 @@ async function liveShoot(){if(LV.busy)return;LV.busy=true;const v=$('lvV'),W=v.v
   capInfo=`Aufgenommen: ${N} Bild(er) gemittelt, Kanal ${{gray:'Grau',r:'Rot',g:'Grün',b:'Blau'}[LV.ch]}. `;go();
  }catch(e){$('lvHint').textContent='Aufnahme fehlgeschlagen';}
  LV.busy=false;}
-$('liveBtn').onclick=liveOpen;$('lvClose').onclick=liveClose;$('lvShot').onclick=liveShoot;
+$('liveBtn').onclick=liveOpen;$('lvClose').onclick=liveClose;$('lvMenu').onclick=e=>{e.stopPropagation();liveClose();};$('lvMenu').addEventListener('pointerdown',e=>e.stopPropagation());$('lvShot').onclick=liveShoot;
 $('lvTorch').onclick=()=>{LV.torch=!LV.torch;LV.track.applyConstraints({advanced:[{torch:LV.torch}]}).catch(()=>{});$('lvTorch').textContent=LV.torch?'Licht an':'Licht aus';};
 $('lvExp').oninput=()=>LV.track&&LV.track.applyConstraints({advanced:[{exposureCompensation:+$('lvExp').value}]}).catch(()=>{});
 $('lvVw').addEventListener('pointerdown',e=>{if(!LV.track)return;const r=$('lvV').getBoundingClientRect();const pt={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
