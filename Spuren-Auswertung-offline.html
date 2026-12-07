@@ -743,7 +743,8 @@ const MC = (() => {
     const chi = (p, q) => { let s = 0; for (let i = 0; i < p.length; i++) { const t = p[i] + q[i]; if (t > 0) s += (p[i] - q[i]) ** 2 / t; } return s; };
     let df = 0; if (a.F && b.F) { for (let i = 0; i < a.F.length; i++) df += (a.F[i] - b.F[i]) ** 2; df = Math.sqrt(df) / Math.sqrt(a.F.length); }
     // Musterabstand: stärkstes Merkmal bei gemusterten Handschuhen
-    let dp; if (a.per && b.per) dp = Math.abs(Math.log(a.per / b.per)) * 6 + 0.4 * Math.abs(Math.min(3, a.dirs) - Math.min(3, b.dirs)); else if (!a.per && !b.per) dp = 0; else dp = 2.5;
+    // Spielraum ±15 % für Dehnung/Handschuhgröße, erst darüber sinkt die Ähnlichkeit
+    let dp; if (a.per && b.per) dp = Math.max(0, Math.abs(Math.log(a.per / b.per)) - 0.14) * 6 + 0.4 * Math.abs(Math.min(3, a.dirs) - Math.min(3, b.dirs)); else if (!a.per && !b.per) dp = 0; else dp = 2.5;
     return dp + 0.15 * ds + 1.0 * chi(a.lbp2, b.lbp2) + 0.8 * df;
   }
   function analyze(gray, w, h, opt) {
