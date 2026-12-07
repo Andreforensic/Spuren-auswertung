@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spuren-Auswertung</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: nüchtern, forensisch, Werkzeug für den Einsatz
+   IDEA: Daktyloskopie-Auswertebogen – Abdruck auf weißem Karton, rot/blau angezeichnet
+   PICTURE: das Spurbild selbst, groß, mit markierten Minutien
+   COLOUR and TYPE: Kartonweiß, Pulverschwarz, Markerrot/-blau; IBM Plex
+   LAYOUT: Titelzeile, Bildfläche, darunter Zählwert und Bedienung; ab 900px Bedienung rechts */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#111214);--card:light-dark(#fff,#1b1d20);--ink:light-dark(#141414,#ecebe6);--mute:light-dark(#5f6166,#9a9ca2);--line:light-dark(#dcdad3,#2d3035);--red:#d81e1e;--blue:#1f5fe0;--acc:light-dark(#141414,#ecebe6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:16px max(4vw,14px) 8px}
+h1{font:600 clamp(24px,4vw,34px)/1.05 "IBM Plex Sans Condensed",sans-serif;margin:0}
+header p{margin:0;color:var(--mute);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:6px max(4vw,14px) 32px;max-width:1240px;margin:0 auto}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 330px;align-items:start}}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:10px;position:relative;min-height:300px;display:grid;place-items:center;overflow:hidden;touch-action:none}
+canvas{display:block;max-width:100%;height:auto;touch-action:none}
+.empty{text-align:center;padding:40px 20px;color:var(--mute)}
+.empty svg{width:120px;height:120px;display:block;margin:0 auto 12px}
+.busy{position:absolute;inset:0;display:none;place-items:center;background:color-mix(in srgb,var(--card) 75%,transparent);font-weight:600}
+.busy.on{display:grid}
+.panel{display:grid;gap:12px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.count{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.big{font:600 clamp(56px,12vw,84px)/1 "IBM Plex Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.legend{display:grid;gap:4px;font-size:15px}
+.dot{display:inline-block;width:12px;height:12px;border:2.5px solid var(--red);border-radius:50%;margin-right:6px;vertical-align:-1px}
+.sq{display:inline-block;width:12px;height:12px;border:2.5px solid var(--blue);margin-right:6px;vertical-align:-1px}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{font:600 15px/1 "IBM Plex Sans",sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button.pri,.btn.pri{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:-2px}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.seg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.list{display:grid;gap:6px;margin:10px 0 0;padding:0;list-style:none}.list li{border-top:1px solid var(--line);padding-top:6px;font-size:15px}.list small{color:var(--mute);display:block;font-size:13px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 6px;border-radius:4px;background:#f08a00;color:#000;margin-left:4px}.tag.g{background:#8a3ffc;color:#fff}
+#saveBar{position:sticky;bottom:0;z-index:20;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px max(4vw,14px) max(10px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+#saveBar button{min-height:52px;font-size:17px}
+#live{position:fixed;inset:0;background:#000;z-index:50;display:grid;grid-template-rows:minmax(0,1fr) auto;color:#fff}
+#live .vw{position:relative;overflow:hidden;touch-action:none}
+#live video,#live #lvC{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#live #lvC{pointer-events:none}
+#lvHint{position:absolute;left:0;right:0;top:max(12px,env(safe-area-inset-top));text-align:center;font:600 22px/1.2 "IBM Plex Sans",sans-serif;text-shadow:0 1px 4px #000;padding:0 12px}
+#lvQ{position:absolute;left:10px;bottom:10px;display:grid;gap:3px;font-size:13px;background:rgba(0,0,0,.55);padding:8px 10px;border-radius:8px}
+#lvQ i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+#lvBar{position:absolute;left:0;right:0;bottom:0;height:6px;background:rgba(255,255,255,.2)}#lvBar b{display:block;height:100%;width:0;background:#1f9d3a;transition:width .15s}
+#live .ctl{background:#111;padding:10px 12px max(10px,env(safe-area-inset-bottom));display:grid;gap:8px}
+#live .ctl .row{align-items:center}#live button,#live select{background:#222;color:#fff;border-color:#444}
+#live select{font:15px "IBM Plex Sans",sans-serif;min-height:44px;border-radius:8px;padding:0 8px}
+#live label{font-size:14px;display:flex;align-items:center;gap:6px}
+#lvShot{width:64px;height:64px;border-radius:50%;background:#fff!important;border:4px solid #888!important;margin-left:auto}
+.amp{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px}
+.size{font:600 clamp(40px,9vw,60px)/1 "IBM Plex Sans Condensed",sans-serif}
+input[type=number]{font:16px "IBM Plex Sans",sans-serif;min-height:44px;width:7em;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+label.f{display:grid;gap:4px;font-size:14px}
+label.c{display:flex;gap:10px;align-items:center;font-size:15px;min-height:36px}
+input[type=range]{width:100%;accent-color:var(--ink)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink)}
+h2{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.warn{font-size:14px;color:var(--red);margin:6px 0 0}
+@media(prefers-reduced-motion:no-preference){.busy span{animation:p 1s infinite alternate}@keyframes p{to{opacity:.4}}}
+</style></head><body>
+<header><h1>Spuren-Auswertung</h1><p>Foto aufnehmen – die App sucht Spuren selbst</p></header>
+<main>
+<div class="stage" id="stage">
+ <div class="empty" id="empty">
+  <svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M30 92c-8-14-10-32 0-48 10-15 28-22 44-17 18 6 28 24 26 44"/><path d="M42 98c-8-14-8-34 4-46 10-10 26-10 34 0 9 11 8 26 6 40"/><path d="M56 104c-6-14-8-30 2-40 6-6 16-4 18 6 3 13-2 24-2 34"/><path d="M68 70c2 12 0 22-2 32"/><circle cx="74" cy="27" r="6" stroke="#d81e1e"/><rect x="58" y="58" width="11" height="11" stroke="#1f5fe0"/></svg>
+  Foto einer Spur aufnehmen oder wählen.
+ </div>
+ <canvas id="cv" hidden></canvas>
+ <div class="busy" id="busy"><span id="busyT">Analysiere …</span></div>
+</div>
+<div class="panel">
+ <div class="box">
+  <div class="seg2" style="margin-bottom:10px"><button id="tF" aria-pressed="true">Finger/Handschuh</button><button id="tS" aria-pressed="false">Schuhspur</button></div>
+  <div class="row">
+   <label class="btn pri">Foto aufnehmen<input type="file" accept="image/*" capture="environment" id="cam"></label>
+   <label class="btn">Bild wählen<input type="file" accept="image/*" id="pick"></label>
+   <button id="liveBtn">Live-Kamera</button>
+  </div>
+  <p class="hint" id="step">Spur senkrecht von oben, scharf und kontrastreich fotografieren.</p>
+ </div>
+ <div class="box" id="resF" hidden>
+  <div class="count"><span class="big" id="nP">0</span><div class="legend"><b>Daktspuren</b><span><span id="total">0</span> Minutien gesamt</span><span><i class="dot"></i><span id="nE">0</span> Endungen · <i class="sq"></i><span id="nB">0</span> Gabelungen</span></div></div>
+  <ul class="list" id="plist"></ul>
+  <ul class="list" id="glist"></ul>
+  <p class="hint" id="meta"></p><p class="warn" id="warn"></p>
+  <div class="row" style="margin-top:10px"><button id="copy">Ergebnis kopieren</button><button id="undo" disabled>Rückgängig</button><button id="save" hidden>Bild speichern</button></div>
+  <p class="hint">Ampel = Richtwert für AFIS-Tauglichkeit aus Minutienzahl und Leistenklarheit (grün ≥ 12 Minutien, gelb 8–11, rot &lt; 8) – keine verbindliche Bewertung.</p>
+ </div>
+ <div class="box" id="editBox" hidden>
+  <h2>Antippen im Bild</h2>
+  <div class="seg"><button id="mDel" aria-pressed="true">Entfernen</button><button id="mE" aria-pressed="false">+ Endung</button><button id="mB" aria-pressed="false">+ Gabelung</button></div>
+  <h2 style="margin-top:14px">Ansicht</h2>
+  <div class="seg"><button id="vO" aria-pressed="true">Foto</button><button id="vEn" aria-pressed="false">Verstärkt</button><button id="vS" aria-pressed="false">Skelett</button></div>
+  <label class="c" style="margin-top:8px"><input type="checkbox" id="nums">Minutien nummerieren</label>
+ </div>
+ <div class="box" id="resS" hidden>
+  <h2>Schuhgröße (geschätzt)</h2>
+  <div class="size" id="sz">–</div>
+  <p class="hint" id="szH">Für die Größe braucht die App einen Maßstab im Bild.</p>
+  <div class="row" style="margin-top:10px;align-items:center"><button class="pri" id="cal">Maßstab setzen</button><label class="f" style="grid-auto-flow:column;align-items:center;gap:8px">Abstand <input type="number" id="calCm" value="10" min="0.5" step="0.5" inputmode="decimal"> cm</label></div>
+  <ul class="list" id="slist"></ul>
+  <p class="warn" id="swarn"></p><div class="row" style="margin-top:8px"><button id="save2" hidden>Bild speichern</button></div>
+  <p class="hint">Marke/Modell bestimmt die App nicht – dafür braucht es eine Sohlenmuster-Sammlung (z. B. SoleMate, LKA/BKA). Die Profilbeschreibung hilft beim Eingrenzen.</p>
+ </div>
+ <div class="box" id="setBox" hidden>
+  <h2>Einstellungen</h2>
+  <label class="c"><input type="checkbox" id="inv">Hell auf dunkel (Spur hell, z.&nbsp;B. Alu-Pulver, Gelfolie, Staub auf dunklem Boden)</label>
+  <span id="fSet"><label class="c"><input type="checkbox" id="cla" checked>Kontrastanhebung (CLAHE)</label>
+  <label class="c"><input type="checkbox" id="gab" checked>Gabor-Verstärkung</label>
+  <label class="f">Filter-Strenge: <b id="stV">1.0</b><input type="range" id="st" min="0.5" max="1.6" step="0.1" value="1"></label>
+  <p class="hint">Höher = weniger Fehltreffer, aber auch weniger echte Minutien.</p></span>
+ </div>
+</div>
+</main>
+<div id="saveBar" hidden><button id="sbNo">Verwerfen</button><button class="pri" id="sbYes">Speichern</button></div>
+<div id="live" hidden>
+ <div class="vw" id="lvVw"><video id="lvV" playsinline muted autoplay></video><canvas id="lvC"></canvas><div id="lvHint">Kamera startet …</div>
+  <div id="lvQ"></div><div id="lvBar"><b id="lvBarF"></b></div></div>
+ <div class="ctl">
+  <div class="row"><button id="lvTorch" hidden>Licht aus</button>
+   <select id="lvCh" aria-label="Farbkanal"><option value="auto">Kanal: Auto</option><option value="gray">Grau</option><option value="r">Rot</option><option value="g">Grün</option><option value="b">Blau</option></select>
+   <select id="lvAvg" aria-label="Mittelung"><option value="1">1 Bild</option><option value="5" selected>5 Bilder mitteln</option><option value="10">10 Bilder mitteln</option></select>
+   <button id="lvShot" aria-label="Auslösen"></button></div>
+  <div class="row"><label><input type="checkbox" id="lvAuto" checked>Auto-Auslöser</label><label><input type="checkbox" id="lvFilt">Filtervorschau</label><label><input type="checkbox" id="lvOrig" checked>Original mitspeichern</label></div>
+  <label id="lvExpL" hidden>Belichtung <input type="range" id="lvExp" style="flex:1"></label>
+  <div class="row"><button id="lvClose">Schließen</button><span id="lvInfo" style="font-size:13px;color:#aaa"></span></div>
+ </div>
+</div>
+<script type="text/plain" id="core">// Minutien-Kern: reine Funktionen auf Float32Array/Uint8Array (w*h)
+const MC = (() => {
+  function integral(a, w, h) {
+    const I = new Float64Array((w + 1) * (h + 1));
+    for (let y = 0; y < h; y++) {
+      let s = 0;
+      for (let x = 0; x < w; x++) { s += a[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + s; }
+    }
+    return I;
+  }
+  function boxMean(a, w, h, r) {
+    const I = integral(a, w, h), o = new Float32Array(w * h), W = w + 1;
+    for (let y = 0; y < h; y++) {
+      const y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+      for (let x = 0; x < w; x++) {
+        const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1);
+        o[y * w + x] = (I[y1 * W + x1] - I[y0 * W + x1] - I[y1 * W + x0] + I[y0 * W + x0]) / ((y1 - y0) * (x1 - x0));
+      }
+    }
+    return o;
+  }
+  // Lokale Normalisierung -> Leisten positiv
+  function normalize(g, w, h, r, invert) {
+    const n = w * h, m = boxMean(g, w, h, r), sq = new Float32Array(n);
+    for (let i = 0; i < n; i++) sq[i] = g[i] * g[i];
+    const m2 = boxMean(sq, w, h, r), out = new Float32Array(n), sd = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const s = Math.sqrt(Math.max(0, m2[i] - m[i] * m[i])); sd[i] = s;
+      const v = (g[i] - m[i]) / (s + 4);
+      out[i] = invert ? v : -v;
+    }
+    return { r: out, sd };
+  }
+  function orientation(a, w, h, r) {
+    const n = w * h, gxx = new Float32Array(n), gyy = new Float32Array(n), gxy = new Float32Array(n);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const gx = (a[i - w + 1] + 2 * a[i + 1] + a[i + w + 1]) - (a[i - w - 1] + 2 * a[i - 1] + a[i + w - 1]);
+      const gy = (a[i + w - 1] + 2 * a[i + w] + a[i + w + 1]) - (a[i - w - 1] + 2 * a[i - w] + a[i - w + 1]);
+      gxx[i] = gx * gx; gyy[i] = gy * gy; gxy[i] = gx * gy;
+    }
+    const A = boxMean(gxx, w, h, r), B = boxMean(gyy, w, h, r), C = boxMean(gxy, w, h, r);
+    const phi = new Float32Array(n), coh = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const d = A[i] - B[i], e = 2 * C[i];
+      phi[i] = 0.5 * Math.atan2(e, d); // Normale zu den Leisten
+      coh[i] = Math.sqrt(d * d + e * e) / (A[i] + B[i] + 1e-6);
+    }
+    return { phi, coh };
+  }
+  // Zusammenhangskomponenten (8er) für Uint8 Maske, liefert label+Größen
+  function components(b, w, h) {
+    const lab = new Int32Array(w * h), sizes = [0], st = new Int32Array(w * h);
+    let L = 0;
+    for (let s = 0; s < w * h; s++) {
+      if (!b[s] || lab[s]) continue;
+      L++; let sp = 0, cnt = 0; st[sp++] = s; lab[s] = L;
+      while (sp) {
+        const p = st[--sp]; cnt++;
+        const px = p % w, py = (p / w) | 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const x = px + dx, y = py + dy;
+          if (x < 0 || y < 0 || x >= w || y >= h) continue;
+          const q = y * w + x;
+          if (b[q] && !lab[q]) { lab[q] = L; st[sp++] = q; }
+        }
+      }
+      sizes.push(cnt);
+    }
+    return { lab, sizes };
+  }
+  function removeSmall(b, w, h, minSize) {
+    const { lab, sizes } = components(b, w, h);
+    for (let i = 0; i < w * h; i++) if (b[i] && sizes[lab[i]] < minSize) b[i] = 0;
+  }
+  function segment(sd, coh, w, h, per) {
+    const n = w * h;
+    const s2 = Array.from(sd).sort((a, b) => a - b);
+    const ref = s2[Math.floor(n * 0.9)] || 1;
+    const raw = new Float32Array(n);
+    for (let i = 0; i < n; i++) raw[i] = (sd[i] > 0.22 * ref && coh[i] > 0.2) ? 1 : 0;
+    const sm = boxMean(raw, w, h, Math.round(per * 1.5));
+    const m = new Uint8Array(n);
+    for (let i = 0; i < n; i++) m[i] = sm[i] > 0.5 ? 1 : 0;
+    // nur größte Komponente, Löcher füllen
+    const { lab, sizes } = components(m, w, h);
+    let best = 0; for (let k = 1; k < sizes.length; k++) if (sizes[k] > sizes[best]) best = k;
+    for (let i = 0; i < n; i++) m[i] = lab[i] === best && best ? 1 : 0;
+    const inv = new Uint8Array(n); for (let i = 0; i < n; i++) inv[i] = 1 - m[i];
+    const c = components(inv, w, h), border = new Set();
+    for (let x = 0; x < w; x++) { border.add(c.lab[x]); border.add(c.lab[(h - 1) * w + x]); }
+    for (let y = 0; y < h; y++) { border.add(c.lab[y * w]); border.add(c.lab[y * w + w - 1]); }
+    for (let i = 0; i < n; i++) if (inv[i] && !border.has(c.lab[i])) m[i] = 1;
+    return m;
+  }
+  // Abstand zum Maskenrand (Chamfer)
+  function distToEdge(m, w, h) {
+    const d = new Float32Array(w * h), INF = 1e9;
+    for (let i = 0; i < w * h; i++) d[i] = m[i] ? INF : 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; if (!d[i]) continue;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) { d[i] = 1; continue; }
+      d[i] = Math.min(d[i], d[i - 1] + 1, d[i - w] + 1, d[i - w - 1] + 1.414, d[i - w + 1] + 1.414);
+    }
+    for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+      const i = y * w + x; if (!d[i] || x === 0 || y === 0 || x === w - 1 || y === h - 1) continue;
+      d[i] = Math.min(d[i], d[i + 1] + 1, d[i + w] + 1, d[i + w + 1] + 1.414, d[i + w - 1] + 1.414);
+    }
+    return d;
+  }
+  function gabor(r, phi, mask, w, h, per) {
+    const NB = 16, sig = Math.max(2, 0.48 * per), R = Math.ceil(2.6 * sig), f = 1 / per;
+    const K = [];
+    for (let k = 0; k < NB; k++) {
+      const a = -Math.PI / 2 + (k + 0.5) * Math.PI / NB, ca = Math.cos(a), sa = Math.sin(a);
+      const ker = new Float32Array((2 * R + 1) ** 2); let j = 0, mean = 0;
+      for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+        const xp = x * ca + y * sa, yp = -x * sa + y * ca;
+        ker[j] = Math.exp(-(xp * xp + yp * yp) / (2 * sig * sig)) * Math.cos(2 * Math.PI * f * xp); mean += ker[j++];
+      }
+      mean /= ker.length; for (let i = 0; i < ker.length; i++) ker[i] -= mean;
+      K.push(ker);
+    }
+    const out = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; if (!mask[i]) continue;
+      let k = Math.floor((phi[i] + Math.PI / 2) / Math.PI * NB); if (k >= NB) k = NB - 1; if (k < 0) k = 0;
+      const ker = K[k]; let s = 0, j = 0;
+      for (let dy = -R; dy <= R; dy++) {
+        const yy = Math.min(h - 1, Math.max(0, y + dy)), row = yy * w;
+        for (let dx = -R; dx <= R; dx++) { const xx = Math.min(w - 1, Math.max(0, x + dx)); s += ker[j++] * r[row + xx]; }
+      }
+      out[i] = s;
+    }
+    return out;
+  }
+  function thin(b, w, h) {
+    const img = new Uint8Array(b); let changed = true; const del = [];
+    const P = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 0 : img[y * w + x];
+    while (changed) {
+      changed = false;
+      for (let pass = 0; pass < 2; pass++) {
+        del.length = 0;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          if (!img[y * w + x]) continue;
+          const p2 = P(x, y - 1), p3 = P(x + 1, y - 1), p4 = P(x + 1, y), p5 = P(x + 1, y + 1), p6 = P(x, y + 1), p7 = P(x - 1, y + 1), p8 = P(x - 1, y), p9 = P(x - 1, y - 1);
+          const B = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9; if (B < 2 || B > 6) continue;
+          const A = (!p2 && p3) + (!p3 && p4) + (!p4 && p5) + (!p5 && p6) + (!p6 && p7) + (!p7 && p8) + (!p8 && p9) + (!p9 && p2);
+          if (A !== 1) continue;
+          if (pass === 0 ? (p2 * p4 * p6 || p4 * p6 * p8) : (p2 * p4 * p8 || p2 * p6 * p8)) continue;
+          del.push(y * w + x);
+        }
+        if (del.length) { changed = true; for (const i of del) img[i] = 0; }
+      }
+    }
+    // Treppenstufen entfernen
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x; if (!img[i]) continue;
+      const N = img[i - w], E = img[i + 1], S = img[i + w], Wd = img[i - 1];
+      if (!((N && E) || (E && S) || (S && Wd) || (Wd && N))) continue;
+      const nb = [img[i - w], img[i - w + 1], img[i + 1], img[i + w + 1], img[i + w], img[i + w - 1], img[i - 1], img[i - w - 1]];
+      let A = 0, B = 0; for (let k = 0; k < 8; k++) { B += nb[k]; if (!nb[k] && nb[(k + 1) % 8]) A++; }
+      if (A === 1 && B >= 2) img[i] = 0;
+    }
+    return img;
+  }
+  const NX = [0, 1, 1, 1, 0, -1, -1, -1], NY = [-1, -1, 0, 1, 1, 1, 0, -1];
+  function crossing(sk, w, h, x, y) {
+    let s = 0;
+    for (let k = 0; k < 8; k++) {
+      const a = sk[(y + NY[k]) * w + x + NX[k]], b = sk[(y + NY[(k + 1) % 8]) * w + x + NX[(k + 1) % 8]];
+      s += Math.abs(a - b);
+    }
+    return s / 2;
+  }
+  function neighbors(sk, w, h, p) {
+    const x = p % w, y = (p / w) | 0, r = [];
+    for (let k = 0; k < 8; k++) { const xx = x + NX[k], yy = y + NY[k]; if (xx >= 0 && yy >= 0 && xx < w && yy < h && sk[yy * w + xx]) r.push(yy * w + xx); }
+    return r;
+  }
+  // Folgt der Leiste ab Endung bis maxLen; liefert {type:'end'|'junc'|'free', p}
+  function trace(sk, w, h, start, maxLen) {
+    let prev = -1, cur = start; const seen = new Set([start]);
+    for (let s = 0; s < maxLen; s++) {
+      const nb = neighbors(sk, w, h, cur).filter(q => !seen.has(q));
+      if (nb.length === 0) return { type: 'end', p: cur, len: s };
+      // Nachbarn, die selbst benachbart sind, als einen zählen
+      if (nb.length > 1) {
+        const cx = cur % w, cy = (cur / w) | 0;
+        const orth = nb.filter(q => Math.abs(q % w - cx) + Math.abs(((q / w) | 0) - cy) === 1);
+        const pick = orth.length === 1 && nb.every(q => q === orth[0] || Math.max(Math.abs(q % w - orth[0] % w), Math.abs(((q / w) | 0) - ((orth[0] / w) | 0))) <= 1) ? orth[0] : -1;
+        if (pick < 0) return { type: 'junc', p: cur, len: s };
+        for (const q of nb) seen.add(q);
+        prev = cur; cur = pick; continue;
+      }
+      seen.add(nb[0]); prev = cur; cur = nb[0];
+    }
+    return { type: 'free', p: cur, len: maxLen };
+  }
+  function clahe(g, w, h, clip) {
+    const T = 8, tw = w / T, th = h / T, maps = [];
+    for (let ty = 0; ty < T; ty++) for (let tx = 0; tx < T; tx++) {
+      const x0 = Math.floor(tx * tw), x1 = Math.floor((tx + 1) * tw), y0 = Math.floor(ty * th), y1 = Math.floor((ty + 1) * th);
+      const hist = new Float32Array(256); let n = 0;
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { hist[Math.max(0, Math.min(255, g[y * w + x] | 0))]++; n++; }
+      const lim = Math.max(1, clip * n / 256); let ex = 0;
+      for (let i = 0; i < 256; i++) if (hist[i] > lim) { ex += hist[i] - lim; hist[i] = lim; }
+      const add = ex / 256, map = new Float32Array(256); let c = 0;
+      for (let i = 0; i < 256; i++) { c += hist[i] + add; map[i] = 255 * c / Math.max(1, n); }
+      maps.push(map);
+    }
+    const o = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      let fy = y / th - 0.5; let y0 = Math.floor(fy); const ay = fy - y0; let y1 = y0 + 1;
+      y0 = Math.max(0, Math.min(T - 1, y0)); y1 = Math.max(0, Math.min(T - 1, y1));
+      for (let x = 0; x < w; x++) {
+        let fx = x / tw - 0.5; let x0 = Math.floor(fx); const ax = fx - x0; let x1 = x0 + 1;
+        x0 = Math.max(0, Math.min(T - 1, x0)); x1 = Math.max(0, Math.min(T - 1, x1));
+        const v = Math.max(0, Math.min(255, g[y * w + x] | 0));
+        o[y * w + x] = (1 - ay) * ((1 - ax) * maps[y0 * T + x0][v] + ax * maps[y0 * T + x1][v]) + ay * ((1 - ax) * maps[y1 * T + x0][v] + ax * maps[y1 * T + x1][v]);
+      }
+    }
+    return o;
+  }
+  function blur(a, w, h, s) { const r = Math.max(1, Math.round(s)); return boxMean(boxMean(boxMean(a, w, h, r), w, h, r), w, h, r); }
+  // Bandpass (Differenz zweier Gauß) + lokale Kontrastnormierung, Leisten positiv
+  function bandpass(g, w, h, per, invert) {
+    const a = blur(g, w, h, Math.max(0.8, per * 0.12)), b = blur(g, w, h, per * 0.6), n = w * h, d = new Float32Array(n);
+    for (let i = 0; i < n; i++) d[i] = invert ? a[i] - b[i] : b[i] - a[i];
+    const sq = new Float32Array(n); for (let i = 0; i < n; i++) sq[i] = d[i] * d[i];
+    const v = boxMean(sq, w, h, Math.round(per * 1.2)), sd = new Float32Array(n), r = new Float32Array(n);
+    let mx = 0; for (let i = 0; i < n; i++) { sd[i] = Math.sqrt(v[i]); if (sd[i] > mx) mx = sd[i]; }
+    for (let i = 0; i < n; i++) r[i] = d[i] / (sd[i] + 0.02 * mx + 1e-3);
+    return { r, sd };
+  }
+  function pct(a, p) { const s = Float32Array.from(a).sort(); return s[Math.floor((s.length - 1) * p)]; }
+  function fillHoles(m, w, h) {
+    const n = w * h, inv = new Uint8Array(n); for (let i = 0; i < n; i++) inv[i] = 1 - m[i];
+    const c = components(inv, w, h), border = new Set();
+    for (let x = 0; x < w; x++) { border.add(c.lab[x]); border.add(c.lab[(h - 1) * w + x]); }
+    for (let y = 0; y < h; y++) { border.add(c.lab[y * w]); border.add(c.lab[y * w + w - 1]); }
+    for (let i = 0; i < n; i++) if (inv[i] && !border.has(c.lab[i])) m[i] = 1;
+  }
+  function smoothMask(raw, w, h, r, th) { const s = boxMean(raw, w, h, r), m = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) m[i] = s[i] > th ? 1 : 0; return m; }
+  // Spuren trennen: Kerne über Distanz, dann Wachstum
+  function splitRegions(mask, w, h, per) {
+    const d = distToEdge(mask, w, h), n = w * h; let core = null, c = null, ok = null, bestN = -1;
+    for (const f of [2.4, 3.5, 5, 7, 9]) {
+      const cr = new Uint8Array(n); for (let i = 0; i < n; i++) cr[i] = d[i] > f * per ? 1 : 0;
+      const cc = components(cr, w, h), okk = cc.sizes.map(s => s >= (1.5 * per) ** 2), cnt = okk.filter(Boolean).length;
+      if (cnt > bestN) { bestN = cnt; core = cr; c = cc; ok = okk; }
+    }
+    const lab = new Int32Array(n), q = new Int32Array(n); let qh = 0, qt = 0;
+    for (let i = 0; i < n; i++) if (core[i] && ok[c.lab[i]]) { lab[i] = c.lab[i]; q[qt++] = i; }
+    while (qh < qt) {
+      const p = q[qh++], x = p % w, y = (p / w) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const k = yy * w + xx; if (mask[k] && !lab[k]) { lab[k] = lab[p]; q[qt++] = k; }
+      }
+    }
+    // neu nummerieren
+    const map = new Map(); let L = 0;
+    for (let i = 0; i < n; i++) if (lab[i]) { if (!map.has(lab[i])) map.set(lab[i], ++L); lab[i] = map.get(lab[i]); }
+    return { lab, count: L, dist: d };
+  }
+  // Überlagerung: lokales Spektrum mit zwei deutlich verschiedenen Leistenrichtungen
+  function overlapBlocks(r, mask, w, h, per, lab) {
+    const N = per <= 11 ? 32 : 64, st = N / 2, bw = Math.floor((w - N) / st) + 1, bh = Math.floor((h - N) / st) + 1;
+    const ov = new Uint8Array(Math.max(0, bw * bh)), p = new Float32Array(N * N), c = N / 2, r0 = N / per;
+    const hann = i => 0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / N);
+    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+      const X = bx * st, Y = by * st; let inm = 0;
+      let l0 = -1, mixed = false;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (Y + y) * w + X + x; inm += mask[i]; p[y * N + x] = r[i] * hann(x) * hann(y); if (lab && lab[i]) { if (l0 < 0) l0 = lab[i]; else if (lab[i] !== l0) mixed = true; } }
+      if (inm < N * N * 0.85 || mixed) continue;
+      const P = power2d(p, N), pk = [];
+      for (let y = c; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+        const u = x - c, v = y - c, rr = Math.hypot(u, v); if (rr < r0 * 0.6 || rr > r0 * 1.6 || (v === 0 && u < 0)) continue;
+        const val = P[y * N + x]; let lm = true;
+        for (let dy = -1; dy <= 1 && lm; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && P[(y + dy) * N + x + dx] > val) { lm = false; break; }
+        if (lm) pk.push({ a: ((Math.atan2(v, u) % Math.PI) + Math.PI) % Math.PI, val });
+      }
+      pk.sort((q, t) => t.val - q.val); if (pk.length < 2) continue;
+      const a1 = pk[0].a; const sec = pk.find(q => Math.min(Math.abs(q.a - a1), Math.PI - Math.abs(q.a - a1)) > 0.45);
+      if (sec && sec.val > 0.4 * pk[0].val) ov[by * bw + bx] = 1;
+    }
+    const cc = components(ov, bw, bh), minBlk = Math.max(6, Math.round(14 * (per / st) ** 2));
+    for (let b = 0; b < bw * bh; b++) if (ov[b] && cc.sizes[cc.lab[b]] < minBlk) ov[b] = 0;
+    const out = new Uint8Array(w * h);
+    for (let b = 0; b < bw * bh; b++) if (ov[b]) { const X = (b % bw) * st, Y = ((b / bw) | 0) * st;
+      for (let y = Y; y < Y + N; y++) for (let x = X; x < X + N; x++) if (mask[y * w + x]) out[y * w + x] = 1; }
+    return out;
+  }
+  function fft1(re, im, inv) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]];[im[i], im[j]] = [im[j], im[i]]; } }
+    for (let len = 2; len <= n; len <<= 1) {
+      const a = (inv ? 2 : -2) * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+      for (let i = 0; i < n; i += len) { let cr = 1, ci = 0;
+        for (let k = 0; k < len / 2; k++) { const ur = re[i + k], ui = im[i + k], vr = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci, vi = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
+          re[i + k] = ur + vr; im[i + k] = ui + vi; re[i + k + len / 2] = ur - vr; im[i + k + len / 2] = ui - vi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } }
+    }
+  }
+  function power2d(p, N) {
+    const re = Array.from({ length: N }, (_, y) => Float64Array.from(p.subarray(y * N, y * N + N))), im = Array.from({ length: N }, () => new Float64Array(N));
+    for (let y = 0; y < N; y++) fft1(re[y], im[y]);
+    const cr = new Float64Array(N), ci = new Float64Array(N), P = new Float64Array(N * N);
+    for (let x = 0; x < N; x++) { for (let y = 0; y < N; y++) { cr[y] = re[y][x]; ci[y] = im[y][x]; } fft1(cr, ci);
+      for (let y = 0; y < N; y++) P[((y + N / 2) % N) * N + (x + N / 2) % N] = cr[y] * cr[y] + ci[y] * ci[y]; }
+    return P;
+  }
+  // Texturklassifikation einer Nicht-Leisten-Region (Handschuh-Hinweis)
+  function classifyTexture(g, w, h, cx, cy, N, msk, mid) {
+    const p = new Float32Array(N * N), inn = new Uint8Array(N * N); let mean = 0, cnt = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const xx = Math.min(w - 1, Math.max(0, cx - N / 2 + x)), yy = Math.min(h - 1, Math.max(0, cy - N / 2 + y)), j = yy * w + xx; p[y * N + x] = g[j]; inn[y * N + x] = !msk || msk[j] === mid ? 1 : 0; if (inn[y * N + x]) { mean += g[j]; cnt++; } }
+    mean /= Math.max(1, cnt); for (let i = 0; i < N * N; i++) if (!inn[i]) p[i] = mean; let vr = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const wv = (0.5 - 0.5 * Math.cos(2 * Math.PI * x / N)) * (0.5 - 0.5 * Math.cos(2 * Math.PI * y / N)); const v = p[y * N + x] - mean; vr += v * v; p[y * N + x] = v * wv; }
+    const std = Math.sqrt(vr / (N * N)), P = power2d(p, N), c = N / 2;
+    const rings = Array.from({ length: N }, () => []);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.round(Math.hypot(x - c, y - c)); if (r < N) rings[r].push(P[y * N + x]); }
+    const ring = rings.map(a => { a.sort((q, t) => q - t); return a.length ? a[a.length >> 1] : 0; });
+    let eAll = 0, eHi = 0; const peaks = [];
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+      const u = x - c, v = y - c, r = Math.hypot(u, v); if (r < 3 || r > N / 2 - 2) continue;
+      const val = P[y * N + x]; eAll += val; if (r > N / 6) eHi += val;
+      if (v < 0 || (v === 0 && u < 0)) continue;
+      let lm = true; for (let dy = -1; dy <= 1 && lm; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && P[(y + dy) * N + x + dx] > val) { lm = false; break; }
+      if (!lm) continue;
+      const avg = ring[Math.round(r)] + 1e-9;
+      if (val > 25 * avg) peaks.push({ a: ((Math.atan2(v, u) % Math.PI) + Math.PI) % Math.PI, r, val });
+    }
+    peaks.sort((a, b) => b.val - a.val);
+    // Zusatzmerkmale: Spektralschwerpunkt, Anisotropie, stärkster Peak
+    let sE = 0, sR = 0, sC = 0, sS = 0, pkMax = 0;
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const u = x - c, v = y - c, r = Math.hypot(u, v); if (r < 3 || r > N / 2 - 2) continue; const val = P[y * N + x], a2 = 2 * Math.atan2(v, u); sE += val; sR += val * r; sC += val * Math.cos(a2); sS += val * Math.sin(a2); const rat = val / (ring[Math.round(r)] + 1e-9); if (rat > pkMax) pkMax = rat; }
+    const feat = { crad: sE ? sR / sE / (N / 2) : 0, aniso: sE ? Math.hypot(sC, sS) / sE : 0, pk: Math.log(pkMax + 1) };
+    const dirs = [];
+    for (const pk of peaks.slice(0, 8)) if (pk.val > 0.12 * peaks[0].val && !dirs.some(d => Math.min(Math.abs(d - pk.a), Math.PI - Math.abs(d - pk.a)) < 0.26)) dirs.push(pk.a);
+    const hf = eAll ? eHi / eAll : 0, deg = a => a * 180 / Math.PI;
+    let type, detail;
+    if (dirs.length >= 2) {
+      const ds = dirs.slice(0, 3).map(deg).sort((a, b) => a - b), gaps = [];
+      for (let i = 0; i < ds.length; i++) gaps.push(((ds[(i + 1) % ds.length] - ds[i]) + 180) % 180 || 180);
+      const near = (x, t) => Math.abs(x - t) < 12;
+      if (ds.length >= 3 && gaps.every(gp => near(gp, 60))) { type = 'Noppen/Punktraster'; detail = 'Sechseck-Raster – z. B. Arbeitshandschuh mit Griffnoppen'; }
+      else if (near(Math.abs(ds[1] - ds[0]), 90) || (ds.length >= 3 && gaps.some(gp => near(gp, 90)))) { type = 'Gitter/Gewebe'; detail = 'rechtwinkliges Raster – z. B. Textil-/Strickhandschuh oder quadratisches Noppenraster'; }
+      else { type = 'Regelmäßiges Muster'; detail = 'mehrere Musterrichtungen – z. B. Strick, Prägung oder Noppen'; }
+    } else if (dirs.length === 1) { type = 'Rippen/Rillen'; detail = 'eine Musterrichtung – z. B. gerippter Gummi-/Haushaltshandschuh'; }
+    else if (hf > 0.7) { return { noise: true, hf, feat, dirs: 0 }; }
+    else if (hf > 0.28) { type = 'Unregelmäßig/körnig'; detail = 'kein Raster, feine unregelmäßige Struktur – z. B. Leder'; }
+    else { type = 'Ohne Struktur'; detail = 'glatt/flächig – z. B. Latex/Nitril oder Wischspur, nicht bestimmbar'; }
+    return { type, detail, dirs: dirs.length, hf: +hf.toFixed(2), std: +std.toFixed(1), per: peaks.length ? N / peaks[0].r : 0, feat };
+  }
+  // Handschuh-/Flächenspuren: Ablagerung (Helligkeit) ODER Textur über dem Rauschen des Untergrunds
+  // Handschuh-Zuordnung: gewichtete k-nächste-Nachbarn auf synthetischem Lernsatz, kalibriert (T=2,5)
+  const GLM = {"keys":["ltex","ldep","hf","dirs","pk","crad","aniso","coh"],"mu":{"ltex":2.782074898625343,"ldep":1.7509318802340201,"hf":0.4114958975779063,"dirs":1.0985915492957747,"pk":4.093905214393333,"crad":0.34424602693839623,"aniso":0.10942171500684927,"coh":0.5961200754959038},"sd":{"ltex":0.9748088770437442,"ldep":0.5899863255241875,"hf":0.23396658365539072,"dirs":1.1525223969283822,"pk":2.1726591130009867,"crad":0.16818945528004353,"aniso":0.13841889295620027,"coh":0.0791917012972591},"CL":["Leer","Latex","Nitril","Leder","Strick","Baumwolle","Noppen","Gummi"],"TR":[[[-0.874,-1.655,1.525,-0.953,-0.636,1.419,-0.728,-1.336],"Leer"],[[0.682,-0.045,-1.759,-0.953,-1.884,-2.047,-0.791,0.211],"Leer"],[[-0.535,-0.375,-1.759,-0.953,-1.884,-2.047,-0.791,-0.63],"Leer"],[[0.361,-0.303,-1.759,-0.953,-1.884,-2.047,-0.791,-0.255],"Leer"],[[0.32,-0.202,-1.759,-0.953,-1.884,-2.047,-0.791,-0.006],"Leer"],[[-0.016,-0.18,-1.759,-0.953,-1.884,-2.047,-0.791,0.136],"Leer"],[[-0.964,1.015,1.105,-0.953,-0.623,0.996,-0.388,0.308],"Latex"],[[-1.141,-0.874,1.341,-0.953,-0.526,1.254,-0.65,-0.623],"Latex"],[[-0.622,0.861,0.293,-0.953,-0.458,0.194,1.523,0.901],"Latex"],[[0.591,1.908,-0.69,-0.953,-0.547,-0.77,1.725,1.045],"Latex"],[[0.302,0.115,0.036,-0.953,-0.6,0.206,-0.709,-0.982],"Latex"],[[-1.077,-0.621,1.148,-0.086,-0.271,1.054,0.066,0.323],"Latex"],[[-1.351,0.308,-0.049,-0.953,-0.616,-0.124,1.382,0.034],"Latex"],[[-0.841,0.667,1.19,-0.953,-0.516,1.09,-0.379,0.34],"Latex"],[[0.991,-1.01,-1.032,-0.953,-0.642,-0.812,-0.529,-0.248],"Latex"],[[-0.326,-0.251,0.421,-0.953,-0.419,0.324,0.358,1.277],"Nitril"],[[-0.806,0.599,0.977,-0.953,-0.623,0.967,-0.371,-1.082],"Nitril"],[[-0.687,0.311,0.891,-0.953,-0.612,0.908,-0.363,-0.704],"Nitril"],[[-1.035,-0.441,1.105,-0.086,-0.262,0.957,0.301,-0.07],"Nitril"],[[1.084,-0.761,-0.904,-0.953,-0.518,-0.668,0.183,-0.264],"Nitril"],[[-1.015,-1.199,1.105,-0.953,-0.582,1.044,-0.314,-1.3],"Nitril"],[[0.098,1.316,0.891,0.782,-0.234,0.838,-0.306,0.503],"Nitril"],[[0.111,-0.292,0.079,-0.953,-0.661,0.195,-0.526,-0.881],"Nitril"],[[0.204,-0.14,0.165,-0.953,-0.59,0.233,-0.346,-0.773],"Nitril"],[[-0.812,-0.695,0.421,0.782,-0.228,0.379,0.555,0.62],"Nitril"],[[-0.862,0.662,1.105,-0.953,-0.472,1.042,-0.308,-0.536],"Leder"],[[0.772,1.713,-0.562,-0.953,-0.619,-0.497,0.395,0.022],"Leder"],[[-0.839,-0.585,1.062,-0.953,-0.413,1.006,-0.575,-0.589],"Leder"],[[0.249,0.252,-0.306,-0.086,-0.013,-0.272,1.098,0.392],"Leder"],[[0.179,1.95,-0.776,-0.086,-0.337,-0.872,3.308,1.681],"Leder"],[[-0.494,0.208,0.848,-0.953,-0.586,0.812,-0.628,-0.449],"Leder"],[[-1.202,-0.434,1.345,-0.953,-0.584,1.287,-0.75,-1.478],"Leder"],[[-1.358,0.219,1.438,-0.953,-0.628,1.303,-0.711,-0.392],"Leder"],[[-0.505,-1.656,0.549,-0.953,-0.611,0.625,-0.737,-1.158],"Leder"],[[-0.481,1.072,0.293,0.782,1.293,0.457,-0.135,-0.075],"Strick"],[[0.176,1.537,-0.519,0.782,1.013,-0.235,-0.06,-0.09],"Strick"],[[0.459,1.449,-0.477,-0.086,-0.138,-0.536,2.774,-0.064],"Strick"],[[1.217,2.145,-1.289,0.782,0.121,-1.344,4.285,0.519],"Strick"],[[0.417,0.636,-0.519,0.782,1.11,-0.286,0.044,-1.273],"Strick"],[[-0.679,-1.874,0.977,0.782,1.408,1.002,-0.467,-1.715],"Strick"],[[-1.276,0.495,0.806,-0.953,-0.572,0.652,0.837,0.805],"Strick"],[[0.275,-0.744,-0.306,0.782,1.862,0.016,-0.027,-0.587],"Strick"],[[-0.596,-1.724,0.207,0.782,2.064,0.484,0.388,-0.304],"Strick"],[[-0.046,0.923,-0.263,0.782,1.012,-0.097,1.162,0.339],"Baumwolle"],[[0.17,-0.469,-0.092,0.782,0.796,-0.26,1.413,1.183],"Baumwolle"],[[-0.966,-1.123,-1.759,-0.953,-1.884,-2.047,-0.791,-0.791],"Baumwolle"],[[-1.039,-1.093,1.996,-0.953,-0.683,1.795,-0.576,-1.373],"Baumwolle"],[[-0.333,0.849,0.977,0.782,1.052,0.598,-0.093,0.583],"Baumwolle"],[[-0.041,1.143,0.207,1.65,0.531,0.196,-0.287,0.509],"Baumwolle"],[[-0.928,0.691,1.276,-0.086,-0.235,1.149,-0.421,0.186],"Baumwolle"],[[-1.248,-0.485,0.635,-0.086,-0.25,0.602,-0.167,1.306],"Baumwolle"],[[1.782,1.033,-0.69,1.65,0.675,-0.534,-0.388,-0.544],"Noppen"],[[1.315,1.015,-0.733,1.65,1.05,-0.678,-0.753,1.715],"Noppen"],[[2.689,1.507,-1.46,0.782,0.442,-1.351,-0.769,2.635],"Noppen"],[[2.434,1.559,-1.331,1.65,0.66,-1.227,-0.768,1.931],"Noppen"],[[-0.537,-0.299,1.233,-0.953,-0.612,1.101,0.049,0.087],"Noppen"],[[1.864,-0.744,-0.861,1.65,1.03,-0.776,-0.713,1.105],"Noppen"],[[2.157,-0.602,-1.118,1.65,0.858,-0.981,-0.713,1.453],"Noppen"],[[1.721,-0.692,-0.776,1.65,1.246,-0.651,-0.717,0.458],"Noppen"],[[1.103,-0.723,-0.049,1.65,0.481,-0.011,-0.697,0.659],"Noppen"],[[1.308,-0.59,-0.776,1.65,0.894,-0.747,-0.741,1.27],"Noppen"],[[-0.996,-1.506,1.276,1.65,0.615,1.21,-0.464,0.677],"Gummi"],[[1.456,0.654,-0.861,0.782,1.02,-0.606,1.176,0.22],"Gummi"],[[1.117,-0.38,-0.648,0.782,1.04,-0.384,-0.506,-0.996],"Gummi"],[[0.536,0.846,-0.22,1.65,1.001,0.022,0.207,1.529],"Gummi"],[[0.423,0.7,-0.135,0.782,1.231,0.054,-0.368,-2.211],"Gummi"],[[-1.157,-0.846,-1.759,-0.953,-1.884,-2.047,-0.791,-0.824],"Gummi"],[[-0.76,-1.643,0.848,-0.086,0.799,0.831,0.313,0.383],"Gummi"],[[0.592,-0.732,-0.648,0.782,1.483,-0.247,0.067,-3.007],"Gummi"],[[0.488,-1.063,0.207,0.782,1.278,0.307,-0.674,-0.017],"Gummi"],[[-1.2,-1.311,0.421,-0.086,2.042,0.685,1.746,0.282],"Gummi"]]};
+  const GGRP = { Leer: 'keine Spur', Latex: 'fein/glatt', Nitril: 'fein/glatt', Leder: 'fein/glatt', Strick: 'Textil', Baumwolle: 'Textil', Noppen: 'Noppen', Gummi: 'Gummiprofil' };
+  function gloveKnn(F) { const x = GLM.keys.map(k => (F[k] - GLM.mu[k]) / GLM.sd[k]);
+    const d = GLM.TR.map(t => ({ d: Math.hypot(...t[0].map((v, i) => v - x[i])), y: t[1] })).sort((a, b) => a.d - b.d).slice(0, 9);
+    const p = {}; for (const c of GLM.CL) p[c] = 0.3; for (const q of d) p[q.y] += 1 / (q.d + 0.5);
+    let sm = 0; for (const c of GLM.CL) { p[c] = p[c] ** 2.5; sm += p[c]; } for (const c of GLM.CL) p[c] /= sm;
+    const best = Object.entries(p).sort((a, b) => b[1] - a[1])[0];
+    const grp = {}; for (const c of GLM.CL) grp[GGRP[c]] = (grp[GGRP[c]] || 0) + p[c];
+    const gb = Object.entries(grp).sort((a, b) => b[1] - a[1])[0];
+    return { y: best[0] === 'Leer' ? 'keine Spur' : gb[0] === 'keine Spur' ? 'keine Spur' : gb[0], top: best[0], probs: p, groups: grp, votes: Math.round(best[1] * 100) }; }
+  function despeckle(g, w, h) {
+    const n = w * h, m = boxMean(g, w, h, 5), d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = Math.abs(g[i] - m[i]);
+    const sg = (pct(d, 0.5) || 1) * 1.48, o = Float32Array.from(g), th = Math.max(12, 3 * sg);
+    const mm = boxMean(g, w, h, 7);
+    for (let i = 0; i < n; i++) if (d[i] > th) { const x = i % w, y = (i / w) | 0;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h) o[yy * w + xx] = mm[i]; } }
+    return o;
+  }
+  function gloveDetect(g0, w, h, printMask) {
+    const n = w * h, D = Math.max(w, h), g = despeckle(g0, w, h);
+    const gs = blur(g, w, h, Math.max(0.8, D / 600)), bg = blur(g, w, h, D / 25), dm = blur(gs, w, h, D / 150);
+    const OR = orientation(gs, w, h, Math.max(3, Math.round(D / 200)));
+    // Rauschschätzung (robust)
+    const hp = new Float32Array(n); for (let i = 0; i < n; i++) hp[i] = Math.abs(g[i] - gs[i]);
+    const sn = (pct(hp, 0.5) || 1) * 1.48;
+    const t = new Float32Array(n), tb = blur(g, w, h, D / 120); for (let i = 0; i < n; i++) { const v = gs[i] - tb[i]; t[i] = v * v; }
+    const E = blur(t, w, h, D / 100), En = pct(E, 0.35) || 1e-6;
+    const dd = new Float32Array(n); for (let i = 0; i < n; i++) dd[i] = Math.abs(dm[i] - bg[i]);
+    const dn = pct(dd, 0.5) || 1;
+    const raw = new Float32Array(n);
+    const thD = Math.max(4 * dn, 1.2 * sn, 0.35 * pct(dd, 0.995)), thE = Math.max(3 * En, 0.2 * pct(E, 0.995));
+    for (let i = 0; i < n; i++) raw[i] = (dd[i] > thD || E[i] > thE) && !(printMask && printMask[i]) ? 1 : 0;
+    let m = smoothMask(raw, w, h, Math.round(D / 60), 0.45);
+    // Öffnen: schmale Brücken (Spiegelstreifen, Staubketten) abtrennen
+    { const rr = D / 40, de = distToEdge(m, w, h), er = new Uint8Array(n); for (let i = 0; i < n; i++) er[i] = de[i] > rr ? 1 : 0;
+      const di = distToEdge(Uint8Array.from(er, v => 1 - v), w, h); for (let i = 0; i < n; i++) m[i] = m[i] && di[i] <= rr + 1.5 ? 1 : 0; }
+    // Fragmente einer Spur zusammenfassen
+    const md = distToEdge(Uint8Array.from(m, v => 1 - v), w, h), join = new Uint8Array(n), jr = D / 35;
+    for (let i = 0; i < n; i++) join[i] = md[i] < jr ? 1 : 0;
+    const c = components(join, w, h), out = [];
+    const st = c.sizes.map(() => ({ x0: w, y0: h, x1: 0, y1: 0, a: 0, e: 0, b: 0, ex: 0, ey: 0, sx: 0, sy: 0, sxx: 0, syy: 0, sxy: 0, sd: 0 }));
+    for (let i = 0; i < n; i++) { if (!m[i]) continue; const k = c.lab[i], q = st[k], x = i % w, y = (i / w) | 0; q.a++; q.e += E[i]; q.sd += dd[i]; q.sx += x; q.sy += y; q.sxx += x * x; q.syy += y * y; q.sxy += x * y;
+      if (E[i] > q.b) { q.b = E[i]; q.ex = x; q.ey = y; } if (x < q.x0) q.x0 = x; if (x > q.x1) q.x1 = x; if (y < q.y0) q.y0 = y; if (y > q.y1) q.y1 = y; if (x === 0 || y === 0 || x === w - 1 || y === h - 1) q.edge = (q.edge || 0) + 1; }
+    st.forEach((q, k) => {
+      if (!k || q.a < (D / 14) ** 2 || q.a > 0.45 * n) return;
+      const mx = q.sx / q.a, my = q.sy / q.a, vxx = q.sxx / q.a - mx * mx, vyy = q.syy / q.a - my * my, vxy = q.sxy / q.a - mx * my;
+      const tr = vxx + vyy, det = vxx * vyy - vxy * vxy, l1 = tr / 2 + Math.sqrt(Math.max(0, tr * tr / 4 - det)), l2 = Math.max(1e-6, tr - l1);
+      if (Math.sqrt(l1 / l2) > 3.5) return; // Spiegelung/Streifen
+      if ((q.edge || 0) > 0.3 * (q.x1 - q.x0 + q.y1 - q.y0)) return; // läuft über den Bildrand
+      const tex = q.e / q.a / En, dep = q.sd / q.a / dn;
+      // Musteranalyse am texturstärksten Fleck, aus Blöcken gemittelt
+      const N = Math.min(w, h) >= 256 ? 256 : 128, rm = new Int32Array(0);
+      const clsAll = classifyTexture(g, w, h, Math.round(mx), Math.round(my), N, c.lab, k);
+      let cls = tex < 2.2 ? null : clsAll;
+      let ch = 0, cn = 0; for (let i = 0; i < n; i += 3) if (c.lab[i] === k && m[i]) { ch += OR.coh[i]; cn++; }
+      const F = { ltex: Math.log(tex + 0.1), ldep: Math.log(dep + 0.1), hf: clsAll.hf || 0, dirs: Math.min(3, clsAll.dirs || 0), pk: clsAll.feat ? clsAll.feat.pk : 0, crad: clsAll.feat ? clsAll.feat.crad : 0, aniso: clsAll.feat ? clsAll.feat.aniso : 0, coh: cn ? ch / cn : 0 };
+      let type, detail;
+      if (!cls || cls.noise) { type = 'Ohne Struktur'; detail = 'glatte Ablagerung ohne Oberflächenmuster – passt zu Latex/Nitril (glatt), aber auch zu Wischspur oder Handballen mit Handschuh aus glattem Material'; }
+      else { type = cls.type; detail = cls.detail; }
+      const KN = gloveKnn(F); if (KN.y === 'keine Spur') return;
+      out.push({ id: out.length + 1, F, group: KN.y, votes: KN.votes, probs: KN.probs, groups: KN.groups, top: KN.top, x0: q.x0, y0: q.y0, x1: q.x1, y1: q.y1, area: q.a, type, detail, tex: +tex.toFixed(1), dep: +dep.toFixed(1), conf: !cls ? (dep > 6 ? 'mittel' : 'gering') : (cls.dirs >= 2 ? 'mittel' : 'gering') });
+      for (let i = 0; i < n; i++) if (c.lab[i] === k && m[i]) out.labMark = 1;
+    });
+    const lab = new Int32Array(n);
+    for (const o of out) for (let y = o.y0; y <= o.y1; y++) for (let x = o.x0; x <= o.x1; x++) { const i = y * w + x; if (m[i] && !lab[i]) lab[i] = o.id; }
+    return { gloves: out, lab, _raw: raw, _m: m, _E: E, _dd: dd, _En: En, _dn: dn, _sn: sn };
+  }
+  function estimatePeriod(g, w, h, invert) {
+    const nrm = normalize(g, w, h, 8, invert), sm = boxMean(nrm.r, w, h, 1), b = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) b[i] = sm[i] > 0 ? 1 : 0;
+    const o = orientation(nrm.r, w, h, 8), m = segment(nrm.sd, o.coh, w, h, 8), sk = thin(b, w, h);
+    let L = 0, A = 0; for (let i = 0; i < w * h; i++) if (m[i]) { A++; L += sk[i]; }
+    return L > 50 ? Math.min(30, Math.max(3, A / L)) : 9;
+  }
+  // Singularitäten (Kern/Delta) per Poincaré-Index auf geglättetem Richtungsfeld
+  function singular(phi, mask, dist, w, h, per) {
+    const n = w * h, c2 = new Float32Array(n), s2 = new Float32Array(n);
+    for (let i = 0; i < n; i++) if (mask[i]) { c2[i] = Math.cos(2 * phi[i]); s2[i] = Math.sin(2 * phi[i]); }
+    const C = blur(c2, w, h, per * 1.2), S = blur(s2, w, h, per * 1.2);
+    const B = Math.max(3, Math.round(per * 0.55)), R = 2, ring = [];
+    for (let k = -R; k < R; k++) ring.push([k, -R]); for (let k = -R; k < R; k++) ring.push([R, k]);
+    for (let k = R; k > -R; k--) ring.push([k, R]); for (let k = R; k > -R; k--) ring.push([-R, k]);
+    const gw = Math.floor(w / B), gh = Math.floor(h / B), idx = new Float32Array(gw * gh), cand = new Int8Array(gw * gh);
+    const th = (x, y) => { const i = y * w + x; return 0.5 * Math.atan2(S[i], C[i]); };
+    for (let gy = R; gy < gh - R; gy++) for (let gx = R; gx < gw - R; gx++) {
+      const x = gx * B, y = gy * B; if (!mask[y * w + x] || dist[y * w + x] < per * 2.2) continue;
+      let ok = true; for (const [dx, dy] of ring) if (!mask[(y + dy * B) * w + x + dx * B]) { ok = false; break; } if (!ok) continue;
+      let sum = 0, prev = th(x + ring[0][0] * B, y + ring[0][1] * B);
+      for (let k = 1; k <= ring.length; k++) { const [dx, dy] = ring[k % ring.length], t = th(x + dx * B, y + dy * B); let d = t - prev; while (d > Math.PI / 2) d -= Math.PI; while (d <= -Math.PI / 2) d += Math.PI; sum += d; prev = t; }
+      const v = sum / (2 * Math.PI); idx[gy * gw + gx] = v;
+      cand[gy * gw + gx] = v > 0.75 ? 2 : v > 0.35 ? 1 : v < -0.35 ? -1 : 0;
+    }
+    const out = [], seen = new Uint8Array(gw * gh);
+    for (let i = 0; i < gw * gh; i++) {
+      if (!cand[i] || seen[i]) continue;
+      const sign = cand[i] > 0, st = [i]; seen[i] = 1; let sx = 0, sy = 0, sv = 0, cnt = 0;
+      while (st.length) { const q = st.pop(), qx = q % gw, qy = (q / gw) | 0; sx += qx; sy += qy; sv += idx[q]; cnt++;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const r = (qy + dy) * gw + qx + dx; if (r >= 0 && r < gw * gh && !seen[r] && cand[r] && (cand[r] > 0) === sign) { seen[r] = 1; st.push(r); } } }
+      const mv = sv / cnt;
+      out.push({ x: Math.round(sx / cnt * B), y: Math.round(sy / cnt * B), t: mv > 0.7 ? 'W' : mv > 0 ? 'K' : 'D' });
+    }
+    // dicht beieinander liegende gleichartige zusammenfassen
+    const res = [];
+    for (const o of out) { const near = res.find(r => r.t === o.t && Math.hypot(r.x - o.x, r.y - o.y) < per * 2); if (!near) res.push(o); }
+    return res;
+  }
+  function patternOf(sp, P, per) {
+    const K = sp.filter(q => q.t === 'K'), D = sp.filter(q => q.t === 'D'), Wh = sp.filter(q => q.t === 'W');
+    const nK = K.length + 2 * Wh.length, nD = D.length;
+    if (nK >= 2 || Wh.length) return nD >= 2 ? 'Wirbel' : 'Wirbel (Deltas nicht vollständig im Bild)';
+    if (nK === 1 && nD === 1) { const k = K[0], d = D[0], dist = Math.hypot(k.x - d.x, k.y - d.y);
+      if (dist < 3.5 * per) return 'Tannenbogen (Kern direkt über Delta)';
+      return 'Schleife (Delta ' + (d.x < k.x ? 'links' : 'rechts') + ' im Bild)'; }
+    if (nK === 1) return 'Schleife (Delta nicht im Bild)';
+    if (nD >= 2) return 'Wirbel? (2 Deltas, Kern unklar)';
+    if (nD === 1) return 'unbestimmt (nur Delta im Bild)';
+    return P.size > 700 ? 'Bogen' : 'unbestimmt (keine Kern/Delta – Bogen oder Teilspur)';
+  }
+  function analyze(gray, w, h, opt) {
+    const t0 = Date.now(), invert = !!opt.invert, strict = opt.strict || 1, n = w * h;
+    let per = opt.period || estimatePeriod(gray, w, h, invert);
+    if (opt.estimateOnly) return { period: per };
+    const g = opt.clahe === false ? gray : clahe(gray, w, h, 2.5);
+    const { r, sd } = bandpass(g, w, h, per, invert);
+    const { phi, coh } = orientation(blur(r, w, h, 0.8), w, h, Math.round(per * 1.3));
+    const ref = pct(sd, 0.97) || 1;
+    const tex = new Uint8Array(n), rid = new Float32Array(n);
+    for (let i = 0; i < n; i++) { tex[i] = sd[i] > 0.18 * ref ? 1 : 0; rid[i] = tex[i] && coh[i] > 0.3 ? 1 : 0; }
+    let mask = smoothMask(rid, w, h, Math.round(per * 1.5), 0.5);
+    removeSmall(mask, w, h, (6 * per) ** 2); fillHoles(mask, w, h);
+    const sp = splitRegions(mask, w, h, per), lab = sp.lab;
+    for (let i = 0; i < n; i++) if (!lab[i]) mask[i] = 0;
+    let ov = overlapBlocks(r, mask, w, h, per, lab);
+    const en = opt.gabor === false ? r : gabor(r, phi, mask, w, h, per);
+    const bin = new Uint8Array(n); for (let i = 0; i < n; i++) bin[i] = mask[i] && en[i] > 0 ? 1 : 0;
+    const minA = Math.round(per * per * 0.6); removeSmall(bin, w, h, minA);
+    const inv = new Uint8Array(n); for (let i = 0; i < n; i++) inv[i] = mask[i] && !bin[i] ? 1 : 0;
+    { const c = components(inv, w, h); for (let i = 0; i < n; i++) if (inv[i] && c.sizes[c.lab[i]] < minA * 0.5) bin[i] = 1; }
+    const sk = thin(bin, w, h); for (let i = 0; i < n; i++) if (!mask[i]) sk[i] = 0;
+    // Maske verfeinern: nur Bereiche mit echtem Leistenwechsel
+    { const rr = Math.round(per * 1.5), bm = boxMean(bin, w, h, rr), skd = boxMean(sk, w, h, rr), ref2 = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const d = skd[i] * per; ref2[i] = mask[i] && bm[i] > 0.2 && bm[i] < 0.8 && d > 0.45 && d < 1.8 ? 1 : 0; }
+      const m2 = smoothMask(ref2, w, h, Math.round(per), 0.5); fillHoles(m2, w, h); removeSmall(m2, w, h, (5 * per) ** 2);
+      for (let i = 0; i < n; i++) { if (!m2[i]) { mask[i] = 0; lab[i] = 0; sk[i] = 0; ov[i] = 0; } } }
+    const dist = distToEdge(mask, w, h), ovd = distToEdge(Uint8Array.from(ov, v => 1 - v), w, h);
+    let M = [];
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (!sk[i]) continue; const cn = crossing(sk, w, h, x, y); if (cn === 1) M.push({ x, y, t: 'E', i }); else if (cn === 3) M.push({ x, y, t: 'B', i }); }
+    const raw = M.length, close = (a, b, d) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < d * d;
+    { const o = []; for (const m of M) { if (m.t === 'B' && o.some(q => q.t === 'B' && close(q, m, 3))) continue; o.push(m); } M = o; }
+    const kill = new Set(), spurLen = Math.round(per * 1.1 * strict);
+    for (const m of M) { if (m.t !== 'E') continue; const t = trace(sk, w, h, m.i, spurLen);
+      if (t.type === 'end') { kill.add(m); for (const o of M) if (o.t === 'E' && o.i === t.p) kill.add(o); }
+      else if (t.type === 'junc') { kill.add(m); const jx = t.p % w, jy = (t.p / w) | 0; let best = null, bd = 1e9; for (const o of M) if (o.t === 'B') { const d = (o.x - jx) ** 2 + (o.y - jy) ** 2; if (d < bd) { bd = d; best = o; } } if (best && bd < 16) kill.add(best); } }
+    M = M.filter(m => !kill.has(m) && dist[m.i] > per * 1.8 * strict && ovd[m.i] > per * 0.8);
+    const k2 = new Set();
+    for (let a = 0; a < M.length; a++) for (let b = a + 1; b < M.length; b++) { const A = M[a], B = M[b]; const lim = (A.t === 'E' && B.t === 'E') ? per * 0.9 : (A.t === 'B' && B.t === 'B') ? per * 0.7 : per * 0.6; if (close(A, B, lim * strict)) { k2.add(A); k2.add(B); } }
+    M = M.filter(m => !k2.has(m)).map(m => ({ x: m.x, y: m.y, t: m.t, s: lab[m.i] }));
+    // Spuren-Steckbrief
+    const prints = [];
+    for (let s = 1; s <= sp.count; s++) prints.push({ id: s, x0: w, y0: h, x1: 0, y1: 0, area: 0, ov: 0, coh: 0 });
+    for (let i = 0; i < n; i++) { const s = lab[i]; if (!s) continue; const P = prints[s - 1], x = i % w, y = (i / w) | 0; P.area++; P.coh += coh[i]; if (ov[i]) P.ov++; if (x < P.x0) P.x0 = x; if (x > P.x1) P.x1 = x; if (y < P.y0) P.y0 = y; if (y > P.y1) P.y1 = y; }
+    for (const P of prints) { P.coh = +(P.coh / P.area).toFixed(2); P.overlap = P.ov > (4 * per) ** 2; P.ovShare = +(P.ov / P.area).toFixed(2); P.size = Math.round(P.area / (per * per)); P.partial = P.size < 350; }
+    const sing = singular(phi, mask, dist, w, h, per).map(q => Object.assign(q, { s: lab[q.y * w + q.x] })).filter(q => q.s);
+    // Richtungswechsel rund um Kern/Delta ist keine Überlagerung
+    if (sing.length) { const rr = 4 * per;
+      for (const q of sing) for (let y = Math.max(0, Math.floor(q.y - rr)); y < Math.min(h, q.y + rr); y++) for (let x = Math.max(0, Math.floor(q.x - rr)); x < Math.min(w, q.x + rr); x++) if ((x - q.x) ** 2 + (y - q.y) ** 2 < rr * rr) ov[y * w + x] = 0;
+      for (const P of prints) P.ov = 0; for (let i = 0; i < n; i++) if (ov[i] && lab[i]) prints[lab[i] - 1].ov++;
+      for (const P of prints) { P.overlap = P.ov > (4 * per) ** 2; P.ovShare = +(P.ov / P.area).toFixed(2); } }
+    for (const P of prints) if (!P.overlap) P.ov = 0;
+    for (const P of prints) { P.sing = sing.filter(q => q.s === P.id); P.pattern = P.overlap ? 'unbestimmt (Überlagerung)' : patternOf(P.sing, P, per); }
+    // Plausibilität der Daktspuren: Rauschen/Untergrund aussortieren
+    { const keep = new Set();
+      for (const P of prints) { const nm = M.filter(m => m.s === P.id).length, dens = nm / Math.max(1, P.size);
+        P.ok = P.coh >= 0.5 && P.size >= 120 && dens <= 0.15; if (P.ok) keep.add(P.id); }
+      M = M.filter(m => keep.has(m.s));
+      const remap = new Map(); let nid = 0; const kept = prints.filter(P => P.ok);
+      for (const P of kept) remap.set(P.id, ++nid);
+      for (let i = 0; i < n; i++) { if (lab[i]) { const r2 = remap.get(lab[i]); lab[i] = r2 || 0; if (!r2) { mask[i] = 0; sk[i] = 0; ov[i] = 0; } } }
+      for (const m of M) m.s = remap.get(m.s);
+      for (const q of sing) q.s = remap.get(q.s) || 0;
+      prints.length = 0; for (const P of kept) { P.id = remap.get(P.id); prints.push(P); }
+      for (let k = sing.length - 1; k >= 0; k--) if (!sing[k].s) sing.splice(k, 1); }
+    let gloves, glab;
+    if (opt.gl && opt.gl.w && opt.gl.h) { const G = opt.gl, rx = w / G.w, ry = h / G.h, pm = new Uint8Array(G.w * G.h);
+      for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) pm[y * G.w + x] = mask[Math.min(h - 1, Math.floor(y * ry)) * w + Math.min(w - 1, Math.floor(x * rx))];
+      const GD = gloveDetect(G.g, G.w, G.h, pm); gloves = GD.gloves.map(q => Object.assign({}, q, { x0: Math.round(q.x0 * rx), x1: Math.round(q.x1 * rx), y0: Math.round(q.y0 * ry), y1: Math.round(q.y1 * ry), area: Math.round(q.area * rx * ry) }));
+      glab = new Int32Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) glab[y * w + x] = GD.lab[Math.min(G.h - 1, Math.floor(y / ry)) * G.w + Math.min(G.w - 1, Math.floor(x / rx))]; }
+    else { const GD = gloveDetect(g, w, h, mask); gloves = GD.gloves; glab = GD.lab; }
+    return { minutiae: M, period: per, sing, mask, labels: lab, overlap: ov, enhanced: en, skeleton: sk, prints, gloves, gloveLab: glab, raw, ms: Date.now() - t0 };
+  }
+  // Schuhspur: Sohlenumriss, Achse, Länge/Breite, Absatz, Profilelemente
+  function shoe(gray, w, h, opt) {
+    const t0 = Date.now(), n = w * h, D = Math.max(w, h), invert = !!opt.invert;
+    const g = clahe(gray, w, h, 2.0);
+    const r = Math.max(4, Math.round(D / 100)), gb0 = blur(gray, w, h, Math.max(1, D / 500));
+    const m1 = boxMean(gb0, w, h, r), sq = new Float32Array(n); for (let i = 0; i < n; i++) sq[i] = gb0[i] * gb0[i];
+    const m2 = boxMean(sq, w, h, r), sd = new Float32Array(n); for (let i = 0; i < n; i++) sd[i] = Math.sqrt(Math.max(0, m2[i] - m1[i] * m1[i]));
+    const ref = pct(sd, 0.99) || 1, raw = new Float32Array(n);
+    // Otsu-Schwelle auf lokaler Streuung
+    const HB = 128, hist = new Float64Array(HB); for (let i = 0; i < n; i++) hist[Math.min(HB - 1, Math.floor(sd[i] / ref * (HB - 1)))]++;
+    let sumAll = 0; for (let k = 0; k < HB; k++) sumAll += k * hist[k];
+    let wB = 0, sB = 0, best = 0, tk = HB / 4; for (let k = 0; k < HB; k++) { wB += hist[k]; if (!wB || wB === n) continue; sB += k * hist[k]; const mB = sB / wB, mF = (sumAll - sB) / (n - wB), v = wB * (n - wB) * (mB - mF) ** 2; if (v > best) { best = v; tk = k; } }
+    const thr = (tk + 0.5) / (HB - 1) * ref;
+    for (let i = 0; i < n; i++) raw[i] = sd[i] > thr ? 1 : 0;
+    let mask = smoothMask(raw, w, h, Math.round(D / 60), 0.4);
+    const c = components(mask, w, h), tb = c.sizes.map(() => 0);
+    for (let x = 0; x < w; x++) { tb[c.lab[x]] |= 1; tb[c.lab[(h - 1) * w + x]] |= 2; }
+    for (let y = 0; y < h; y++) { tb[c.lab[y * w]] |= 4; tb[c.lab[y * w + w - 1]] |= 8; }
+    let big = 0; for (let k = 1; k < c.sizes.length; k++) { const t = tb[k], span = ((t & 3) === 3) || ((t & 12) === 12); if (span) continue; if (c.sizes[k] > c.sizes[big]) big = k; }
+    if (!big) return { ok: false };
+    // Achse der größten Komponente, weitere Teile (z. B. Absatz) nur wenn auf dieser Achse
+    const K = c.sizes.length, cs = Array.from({ length: K }, () => ({ sx: 0, sy: 0 }));
+    for (let i = 0; i < n; i++) if (c.lab[i]) { cs[c.lab[i]].sx += i % w; cs[c.lab[i]].sy += (i / w) | 0; }
+    const bx = cs[big].sx / c.sizes[big], by = cs[big].sy / c.sizes[big]; let qxx = 0, qyy = 0, qxy = 0;
+    for (let i = 0; i < n; i++) if (c.lab[i] === big) { const dx = i % w - bx, dy = ((i / w) | 0) - by; qxx += dx * dx; qyy += dy * dy; qxy += dx * dy; }
+    const t0a = 0.5 * Math.atan2(2 * qxy, qxx - qyy), vx = Math.cos(t0a), vy = Math.sin(t0a);
+    const l1 = Math.sqrt((qxx * vx * vx + qyy * vy * vy + 2 * qxy * vx * vy) / c.sizes[big]), l2 = Math.sqrt((qxx * vy * vy + qyy * vx * vx - 2 * qxy * vx * vy) / c.sizes[big]);
+    const keep = cs.map((q, k) => { if (!k) return false; if (k === big) return true; if (c.sizes[k] < 0.08 * c.sizes[big]) return false;
+      const dx = q.sx / c.sizes[k] - bx, dy = q.sy / c.sizes[k] - by, along = dx * vx + dy * vy, across = -dx * vy + dy * vx;
+      return Math.abs(across) < 1.2 * l2 && Math.abs(along) < 3.2 * l1; });
+    // Lineal-Kandidat: langgestreckte kontrastreiche Komponente außerhalb der Sohle
+    let ruler = null;
+    { const mom = Array.from({ length: K }, () => ({ xx: 0, yy: 0, xy: 0 }));
+      for (let i = 0; i < n; i++) { const k = c.lab[i]; if (!k || keep[k]) continue; const q = cs[k], a = c.sizes[k], dx = i % w - q.sx / a, dy = ((i / w) | 0) - q.sy / a; mom[k].xx += dx * dx; mom[k].yy += dy * dy; mom[k].xy += dx * dy; }
+      let bestL = 0.12 * D;
+      for (let k = 1; k < K; k++) { if (keep[k] || c.sizes[k] < 0.001 * n) continue; const a = c.sizes[k], m = mom[k];
+        const tr = (m.xx + m.yy) / a, det = (m.xx * m.yy - m.xy * m.xy) / (a * a), e1 = tr / 2 + Math.sqrt(Math.max(0, tr * tr / 4 - det)), e2 = Math.max(1e-6, tr - e1);
+        const L = 2 * Math.sqrt(3 * e1), Wd = 2 * Math.sqrt(3 * e2); if (L / Wd < 4 || L < bestL) continue;
+        const an = 0.5 * Math.atan2(2 * m.xy, m.xx - m.yy), cx0 = cs[k].sx / a, cy0 = cs[k].sy / a;
+        bestL = L; ruler = { x0: cx0 - Math.cos(an) * L / 2, y0: cy0 - Math.sin(an) * L / 2, x1: cx0 + Math.cos(an) * L / 2, y1: cy0 + Math.sin(an) * L / 2, width: Wd }; } }
+    for (let i = 0; i < n; i++) mask[i] = keep[c.lab[i]] ? 1 : 0;
+    fillHoles(mask, w, h);
+    // Hauptachse (PCA)
+    let A = 0, sx = 0, sy = 0; for (let i = 0; i < n; i++) if (mask[i]) { A++; sx += i % w; sy += (i / w) | 0; }
+    const mx = sx / A, my = sy / A; let cxx = 0, cyy = 0, cxy = 0;
+    for (let i = 0; i < n; i++) if (mask[i]) { const dx = i % w - mx, dy = ((i / w) | 0) - my; cxx += dx * dx; cyy += dy * dy; cxy += dx * dy; }
+    const th = 0.5 * Math.atan2(2 * cxy, cxx - cyy), ux = Math.cos(th), uy = Math.sin(th);
+    let lo = 1e9, hi = -1e9, wlo = 1e9, whi = -1e9, touch = false; const bins = 100, prof = new Float32Array(bins);
+    for (let i = 0; i < n; i++) if (mask[i]) { const x = i % w, y = (i / w) | 0, a = (x - mx) * ux + (y - my) * uy; if (a < lo) lo = a; if (a > hi) hi = a; if (x < 2 || y < 2 || x > w - 3 || y > h - 3) touch = true; }
+    for (let i = 0; i < n; i++) if (mask[i]) { const x = i % w, y = (i / w) | 0, a = (x - mx) * ux + (y - my) * uy, b = -(x - mx) * uy + (y - my) * ux; prof[Math.min(bins - 1, Math.floor((a - lo) / (hi - lo + 1e-9) * bins))]++; }
+    // Breite: max Querausdehnung je Bin
+    const wmin = new Float32Array(bins).fill(1e9), wmax = new Float32Array(bins).fill(-1e9);
+    for (let i = 0; i < n; i++) if (mask[i]) { const x = i % w, y = (i / w) | 0, a = (x - mx) * ux + (y - my) * uy, b = -(x - mx) * uy + (y - my) * ux, k = Math.min(bins - 1, Math.floor((a - lo) / (hi - lo + 1e-9) * bins)); if (b < wmin[k]) wmin[k] = b; if (b > wmax[k]) wmax[k] = b; }
+    const width = Array.from(wmax, (v, k) => v > wmin[k] ? v - wmin[k] : 0);
+    let maxW = 0, maxK = 0; width.forEach((v, k) => { if (v > maxW) { maxW = v; maxK = k; } });
+    // Absatz: Lücke/Einschnürung im Profil zwischen 15–45 % vom schmaleren Ende
+    const sm = Array.from(prof, (v, k) => (prof[Math.max(0, k - 2)] + prof[Math.max(0, k - 1)] + v + prof[Math.min(bins - 1, k + 1)] + prof[Math.min(bins - 1, k + 2)]) / 5);
+    const heelEnd = maxK > bins / 2 ? 0 : bins - 1; // Ballen = breiteste Stelle, Ferse am anderen Ende
+    let gap = false, gapK = -1;
+    for (let t = 15; t <= 45; t++) { const k = heelEnd ? bins - 1 - t : t; if (sm[k] < 0.15 * Math.max(...sm)) { gap = true; gapK = k; break; } }
+    // Profilelemente
+    const bl = blur(g, w, h, Math.max(1, D / 400)), gm0 = new Float32Array(n), mf = new Float32Array(n);
+    for (let i = 0; i < n; i++) { mf[i] = mask[i]; gm0[i] = g[i] * mask[i]; }
+    const bgN = blur(gm0, w, h, D / 40), bgD = blur(mf, w, h, D / 40), bg = new Float32Array(n), el = new Uint8Array(n);
+    for (let i = 0; i < n; i++) bg[i] = bgD[i] > 1e-3 ? bgN[i] / bgD[i] : 0;
+    for (let i = 0; i < n; i++) if (mask[i]) el[i] = (invert ? bl[i] > bg[i] : bl[i] < bg[i]) ? 1 : 0;
+    const ec = components(el, w, h), stats = [], mT = smoothMask(raw, w, h, Math.round(D / 60), 0.65), edgeD = distToEdge(mT.map((v, i) => v & mask[i]), w, h), cut = new Uint8Array(ec.sizes.length);
+    for (let i = 0; i < n; i++) if (ec.lab[i] && edgeD[i] < Math.max(3, D / 80)) cut[ec.lab[i]] = 1;
+    const ebox = ec.sizes.map(() => ({ x0: w, y0: h, x1: 0, y1: 0, edge: false }));
+    for (let i = 0; i < n; i++) if (ec.lab[i]) { const b = ebox[ec.lab[i]], x = i % w, y = (i / w) | 0; if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y; }
+    const minE = Math.max(6, (D / 250) ** 2), maxE = A * 0.15;
+    ebox.forEach((b, k) => { const a = ec.sizes[k]; if (!k || a < minE || a > maxE) return; const isCut = !!cut[k]; const bw = b.x1 - b.x0 + 1, bh = b.y1 - b.y0 + 1; stats.push({ a, fill: a / (bw * bh), el: Math.max(bw, bh) / Math.min(bw, bh), lg: Math.max(bw, bh), sm: Math.min(bw, bh), cut: isCut, cy: (b.y0 + b.y1) / 2, ed: 0 }); });
+    const med = (arr) => { if (!arr.length) return 0; const s2 = arr.slice().sort((q, t) => q - t); return s2[s2.length >> 1]; };
+    const nE = stats.length, elong = med(stats.map(q => q.el)), fill = med(stats.map(q => q.fill)), relSize = med(stats.map(q => q.a)) / A;
+    let elem;
+    if (nE < 4) elem = 'wenige/keine abgegrenzten Elemente – flächiges Profil oder schwache Spur';
+    else if (elong > 3) elem = 'Rillen/Lamellen (lang gestreckte Elemente)';
+    else if (fill > 0.72 && elong < 1.6) elem = 'Blöcke/Stollen (kompakte, eckige Elemente)';
+    else if (fill > 0.6) elem = 'Kreise/Noppen (rundliche Elemente)';
+    else elem = 'gemischt/verwinkelt (z. B. Zickzack, Waben, Logo-Elemente)';
+    const coarse = relSize > 0.004 ? 'grob (große Elemente)' : relSize > 0.0012 ? 'mittel' : 'fein (viele kleine Elemente)';
+    const hint = gap ? 'abgesetzter Absatz – eher Halbschuh, Business-/Lederschuh oder Stiefel'
+      : relSize > 0.004 ? 'durchgehende Sohle mit groben Stollen – eher Wander-, Arbeits- oder Outdoorschuh'
+      : 'durchgehende Sohle – eher Sport-, Lauf- oder Freizeitschuh';
+    const tex = classifyTexture(g, w, h, Math.round(mx), Math.round(my), Math.min(128, 1 << Math.floor(Math.log2(Math.max(32, maxW * 0.8)))));
+    const ax = { x0: mx + ux * lo, y0: my + uy * lo, x1: mx + ux * hi, y1: my + uy * hi };
+    const full = stats.filter(q => !q.cut), q75 = (arr) => { if (!arr.length) return 0; const s2 = arr.slice().sort((q, t) => q - t); return s2[Math.floor((s2.length - 1) * 0.75)]; };
+    const ratio = (hi - lo) / Math.max(1, maxW), partial = touch || ratio < 2.0 || ratio > 3.8;
+    return { ok: true, mask, ruler, lengthPx: hi - lo, widthPx: maxW, ratio: +ratio.toFixed(2), partial, elLong: q75(full.map(q => q.lg)), elShort: q75(full.map(q => q.sm)), elUsed: full.length, elCut: stats.length - full.length, rasterPx: tex.noise ? 0 : tex.per, axis: ax, angle: th, touch, gap, elements: nE, elem, coarse, hint, raster: tex.noise ? null : tex.type, ms: Date.now() - t0 };
+  }
+  // Teilung eines Lineal-Profils: kleinste deutliche Periode + Hinweis, ob 10er-Teilung (mm/cm)
+  function tickPeriod(prof) {
+    const L = prof.length, win = Math.max(5, Math.round(L / 30)), d = new Float32Array(L);
+    let acc = 0; const pre = new Float64Array(L + 1); for (let i = 0; i < L; i++) pre[i + 1] = pre[i] + prof[i];
+    for (let i = 0; i < L; i++) { const a = Math.max(0, i - win), b = Math.min(L, i + win + 1); d[i] = prof[i] - (pre[b] - pre[a]) / (b - a); }
+    const maxLag = Math.floor(L / 3), ac = new Float32Array(maxLag + 1);
+    for (let lag = 0; lag <= maxLag; lag++) { let s = 0; for (let i = 0; i + lag < L; i++) s += d[i] * d[i + lag]; ac[lag] = s / (L - lag); }
+    const pk = []; for (let lag = 2; lag < maxLag; lag++) if (ac[lag] > ac[lag - 1] && ac[lag] >= ac[lag + 1] && ac[lag] > 0.15 * ac[0]) pk.push(lag);
+    if (!pk.length) return null;
+    // Feinlage per Parabel
+    const ref = l => { const a = ac[l - 1], b = ac[l], c = ac[l + 1], den = a - 2 * b + c; return den ? l + 0.5 * (a - c) / den : l; };
+    const p = ref(pk[0]);
+    // Periode über mehrere Vielfache mitteln
+    let k = Math.floor(maxLag / p), sum = 0, cnt = 0;
+    for (let m = 1; m <= k; m++) { const l = Math.round(p * m); if (l < 2 || l >= maxLag) break; let best = l; for (let t = l - 2; t <= l + 2; t++) if (t > 1 && t < maxLag && ac[t] > ac[best]) best = t; sum += ref(best) / m; cnt++; }
+    const per = cnt ? sum / cnt : p, l10 = Math.round(per * 10);
+    const tenStrong = l10 < maxLag && ac[l10] > 1.3 * ac[Math.round(per * 9)] && ac[l10] > 1.3 * ac[Math.min(maxLag, Math.round(per * 11))];
+    return { per, tenStrong, strength: ac[pk[0]] / ac[0] };
+  }
+  return { gloveDetect, despeckle, clahe, orientation, analyze, tickPeriod, classifyTexture, shoe, singular, gabor, blur };
+})();
+
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+let origBlob=null,srcKind='file',capInfo='',autoCal=null,img=null,tab='F',res=null,sres=null,work=null,view='O',mode='del',hist=[],cal=null,calPts=[],calMode=false,ovC=null;
+let worker=null;
+try{const src=$('core').textContent+';onmessage=e=>{const{id,k,g,w,h,o}=e.data;postMessage({id,r:k==="S"?MC.shoe(g,w,h,o):MC.analyze(g,w,h,o)});}';
+ worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));}catch(e){}
+let MCm=null,rid=0,gen=0;const pend=new Map();if(worker)worker.onmessage=e=>{const f=pend.get(e.data.id);pend.delete(e.data.id);if(f)f(e.data.r);};
+function run(k,g,w,h,o){return new Promise(ok=>{
+ if(worker){const id=++rid;pend.set(id,ok);worker.postMessage({id,k,g,w,h,o});return;}
+ if(!MCm)MCm=new Function($('core').textContent+';return MC')();
+ setTimeout(()=>ok(k==='S'?MCm.shoe(g,w,h,o):MCm.analyze(g,w,h,o)),30);});}
+function grayAt(sc){const w=Math.max(16,Math.round(img.width*sc)),h=Math.max(16,Math.round(img.height*sc));
+ const oc=document.createElement('canvas');oc.width=w;oc.height=h;const o=oc.getContext('2d');o.drawImage(img,0,0,w,h);
+ const d=o.getImageData(0,0,w,h).data,g=new Float32Array(w*h);for(let i=0;i<w*h;i++)g[i]=.299*d[4*i]+.587*d[4*i+1]+.114*d[4*i+2];return{g,w,h,oc,sc};}
+function load(f){if(!f)return;capInfo='';origBlob=f;srcKind='file';const im=new Image();im.onload=()=>{img=im;go();};im.src=URL.createObjectURL(f);}
+$('cam').onchange=e=>{load(e.target.files[0]);e.target.value='';};$('pick').onchange=e=>{load(e.target.files[0]);e.target.value='';};
+const busy=(on,t)=>{$('busy').classList.toggle('on',on);if(t)$('busyT').textContent=t;};
+function go(){if(!img)return;$('empty').hidden=true;cv.hidden=false;$('setBox').hidden=false;tab==='F'?goF():goS();}
+async function goF(){const my=++gen;busy(true,'Suche Spuren …');const o={invert:$('inv').checked,clahe:$('cla').checked,gabor:$('gab').checked,strict:+$('st').value};
+ const M=Math.max(img.width,img.height),s1=Math.min(1,1000/M),G1=grayAt(s1);
+ const e=await run('F',G1.g,G1.w,G1.h,Object.assign({estimateOnly:true},o));
+ let sc=s1*8/e.period;sc=Math.max(300/M,Math.min(sc,1,2000/M));
+ if(my!==gen)return;busy(true,'Werte aus …');const G=grayAt(sc),G1b=grayAt(s1);const r=await run('F',G.g,G.w,G.h,Object.assign({gl:{g:G1b.g,w:G1b.w,h:G1b.h}},o));
+ if(my!==gen)return;work=G;res=r;sres=null;hist=[];buildOv();busy(false);
+ $('resF').hidden=false;$('editBox').hidden=false;$('resS').hidden=true;$('fSet').hidden=false;
+ $('step').textContent='Fehltreffer antippen zum Entfernen; fehlende Minutien über „+ Endung/+ Gabelung“ ergänzen.';
+ $('meta').textContent=capInfo+`Leistenabstand ≈ ${(r.period/sc).toFixed(1)} px im Foto · ${r.raw} Rohkandidaten gefiltert · ${r.ms} ms`;
+ showBar();
+ $('warn').textContent=!r.prints.length?'Keine Daktspur erkannt – Kontrast, Polarität (Einstellungen) oder Schärfe prüfen.':r.period/sc<4?'Leisten im Foto sehr eng – näher heranfotografieren.':'';
+ render();}
+async function goS(){const my=++gen;busy(true,'Suche Sohle …');const M=Math.max(img.width,img.height),G=grayAt(Math.min(1,1000/M));
+ const r=await run('S',G.g,G.w,G.h,{invert:$('inv').checked});if(my!==gen)return;work=G;sres=r;res=null;cal=null;calPts=[];autoCal=null;if(r.ok&&r.ruler)autoCal=detectScale(r);if(autoCal)cal=autoCal.cal;busy(false);
+ $('resS').hidden=false;$('resF').hidden=true;$('editBox').hidden=true;$('fSet').hidden=true;
+ $('step').textContent='Für die Größe: „Maßstab setzen“, dann zwei Punkte auf dem Lineal antippen.';render();showBar();}
+function detectScale(r){try{const R=r.ruler,s=work.sc,x0=R.x0/s,y0=R.y0/s,x1=R.x1/s,y1=R.y1/s,L=Math.round(Math.hypot(x1-x0,y1-y0)),Wd=Math.max(4,Math.round(R.width/s*0.6));
+ if(L<50)return null;const c=document.createElement('canvas');c.width=L;c.height=Wd;const o=c.getContext('2d'),an=Math.atan2(y1-y0,x1-x0);
+ o.translate(0,Wd/2);o.rotate(-an);o.translate(-x0,-y0);o.drawImage(img,0,0);const d=o.getImageData(0,0,L,Wd).data,prof=new Float32Array(L);
+ for(let x=0;x<L;x++){let t=0;for(let y=0;y<Wd;y++){const i=4*(y*L+x);t+=.299*d[i]+.587*d[i+1]+.114*d[i+2];}prof[x]=t/Wd;}
+ const MC_=MCm||(MCm=new Function($('core').textContent+';return MC')()),tp=MC_.tickPeriod(Array.from(prof));if(!tp||tp.strength<0.2)return null;
+ const soleNat=r.lengthPx/s;let unit=null;
+ if(tp.tenStrong)unit=0.1;else{const asCm=soleNat/tp.per,asMm=soleNat/tp.per/10;if(asCm>=10&&asCm<=40)unit=1;else if(asMm>=10&&asMm<=40)unit=0.1;}
+ if(!unit)return null;return{cal:unit/(tp.per*s),pxPerCm:tp.per/unit,R};}catch(e){return null;}}
+function buildOv(){const{w,h}=work;ovC=document.createElement('canvas');ovC.width=w;ovC.height=h;const o=ovC.getContext('2d'),id=o.createImageData(w,h),d=id.data;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;
+  if(res.overlap[i]&&((x+y)>>2)%2===0){d[4*i]=240;d[4*i+1]=138;d[4*i+2]=0;d[4*i+3]=150;}
+  else if(res.gloveLab[i]){d[4*i]=138;d[4*i+1]=63;d[4*i+2]=252;d[4*i+3]=60;}}
+ o.putImageData(id,0,0);}
+function tagBox(t,x,y,col,fs,dot){cx.font=`600 ${fs}px IBM Plex Sans,sans-serif`;const tw=cx.measureText(t).width;x=Math.max(2,Math.min(x,cv.width-tw-10));y=Math.max(fs+6,y);
+ cx.fillStyle=col;cx.fillRect(x,y-fs-4,tw+10,fs+8);cx.fillStyle='#fff';cx.fillText(t,x+5,y);if(dot){const dw=cx.measureText('●').width;cx.fillStyle=dot;cx.fillText('●',x+5,y);}}
+const MAT={Latex:'Latex',Nitril:'Nitril',Leder:'Leder',Strick:'Strick',Baumwolle:'Baumwolle/Stoff',Noppen:'Noppen-Arbeitshandschuh',Gummi:'Gummi mit Profil'};
+const GRPL={'fein/glatt':'Glatter/feiner Handschuh (Latex, Nitril oder Leder)',Textil:'Textilhandschuh (Strick/Stoff)',Noppen:'Noppen-Arbeitshandschuh',Gummiprofil:'Gummihandschuh mit Profil'};
+function glVerdict(g){const P=Object.entries(g.probs||{}).filter(([k])=>k!=='Leer').sort((a,b)=>b[1]-a[1]),G=Object.entries(g.groups||{}).filter(([k])=>k!=='keine Spur').sort((a,b)=>b[1]-a[1]);
+ const m=P[0]||['',0],gr=G[0]||['',0];
+ if(m[1]>=0.8)return{sure:true,short:MAT[m[0]]||m[0],text:MAT[m[0]]||m[0],why:`Material-Ähnlichkeit ${Math.round(m[1]*100)} % (Schwelle 80 %). Im Test war diese Aussage ab 80 % in 10 von 10 Fällen richtig.`};
+ if(gr[1]>=0.8)return{sure:true,short:gr[0],text:GRPL[gr[0]]||gr[0],why:`Gruppe ${Math.round(gr[1]*100)} % (Schwelle 80 %). Im Test ab 80 % in 35 von 37 Fällen richtig. Das genaue Material ist nicht bestimmbar.`};
+ return{sure:false,short:'nicht bestimmbar',text:'Handschuhtyp nicht bestimmbar',why:`Keine Gruppe erreicht 80 % (höchste: ${GRPL[gr[0]]||gr[0]} ${Math.round(gr[1]*100)} %). Keine Aussage für die Fahndung.`};}
+function render(){if(!work)return;const{w,h}=work;cv.width=w;cv.height=h;const fs=Math.max(13,Math.round(Math.max(w,h)/55));
+ if(sres){cx.drawImage(work.oc,0,0);renderS(fs);return;}
+ if(!res)return;
+ if(view==='O')cx.drawImage(work.oc,0,0);else{const id=cx.createImageData(w,h),d=id.data;
+  for(let i=0;i<w*h;i++){let v;if(view==='S')v=res.skeleton[i]?0:(res.mask[i]?255:225);else v=res.mask[i]?(res.enhanced[i]>0?20:250):225;d[4*i]=d[4*i+1]=d[4*i+2]=v;d[4*i+3]=255;}cx.putImageData(id,0,0);}
+ cx.drawImage(ovC,0,0);
+ const R=Math.max(5,res.period*0.55),lw=Math.max(1.6,res.period/5);
+ res.minutiae.forEach((m,k)=>{cx.lineWidth=lw;cx.strokeStyle=m.t==='E'?'#d81e1e':'#1f5fe0';cx.beginPath();
+  if(m.t==='E')cx.arc(m.x,m.y,R,0,7);else cx.rect(m.x-R,m.y-R,2*R,2*R);cx.stroke();
+  if($('nums').checked){cx.font=`600 ${Math.round(R*1.5)}px IBM Plex Sans,sans-serif`;cx.fillStyle=cx.strokeStyle;cx.lineWidth=3;cx.strokeStyle='#fff';cx.strokeText(k+1,m.x+R+2,m.y-R);cx.fillText(k+1,m.x+R+2,m.y-R);}});
+ const cnt=p=>res.minutiae.filter(m=>m.s===p.id);
+ const amp=p=>{const n=cnt(p).length;if(p.overlap)return['#f08a00','nicht bewertbar (Überlagerung)'];if(n>=12&&p.coh>=0.6)return['#1f9d3a','AFIS-tauglich (Richtwert)'];if(n>=8&&p.coh>=0.45)return['#e8b400','fraglich – Daktyloskopie entscheidet'];return['#d81e1e','eher nicht verwertbar'];};
+ for(const p of res.prints){cx.setLineDash([]);cx.lineWidth=Math.max(2,fs/7);cx.strokeStyle='#141414';cx.strokeRect(p.x0,p.y0,p.x1-p.x0,p.y1-p.y0);
+  const A=amp(p);tagBox(`● Spur ${p.id}: ${cnt(p).length} M.${p.overlap?' · überlagert':''}`,p.x0,p.y0-4,'#141414',fs,A[0]);}
+ for(const q of res.sing||[]){const S=Math.max(7,res.period*1.1);cx.lineWidth=Math.max(2,res.period/4);cx.strokeStyle='#0b8a2f';cx.beginPath();
+  if(q.t==='D'){cx.moveTo(q.x,q.y-S);cx.lineTo(q.x+S,q.y+S*0.8);cx.lineTo(q.x-S,q.y+S*0.8);cx.closePath();}else{cx.arc(q.x,q.y,S,0,7);if(q.t==='W'){cx.moveTo(q.x+S*0.5,q.y);cx.arc(q.x,q.y,S*0.5,0,7);}}cx.stroke();
+  cx.font=`600 ${Math.round(S*1.2)}px IBM Plex Sans,sans-serif`;cx.fillStyle='#0b8a2f';cx.fillText(q.t==='D'?'Delta':'Kern',q.x+S+3,q.y+S*0.4);}
+ for(const g of res.gloves){cx.setLineDash([fs/2,fs/3]);cx.lineWidth=Math.max(2,fs/7);cx.strokeStyle='#8a3ffc';cx.strokeRect(g.x0,g.y0,g.x1-g.x0,g.y1-g.y0);cx.setLineDash([]);{const V=glVerdict(g);tagBox(`H${g.id}: ${V.short}`,g.x0,g.y0-4,V.sure?'#8a3ffc':'#6b6d72',fs);}}
+ const nOv=res.prints.filter(p=>p.overlap).length,nE=res.minutiae.filter(m=>m.t==='E').length;
+ $('nP').textContent=res.prints.length+nOv;$('total').textContent=res.minutiae.length;$('nE').textContent=nE;$('nB').textContent=res.minutiae.length-nE;
+ $('plist').innerHTML=res.prints.map(p=>{const c=cnt(p),e=c.filter(m=>m.t==='E').length;
+  const A=amp(p);return `<li><i class="amp" style="background:${A[0]}"></i><b>Spur ${p.id}</b>: ${c.length} Minutien (${e} E / ${c.length-e} G) – ${A[1]}<br>Grundmuster: <b>${esc(p.pattern||'–')}</b>${p.overlap?'<span class="tag">≥ 2 überlagert</span>':''}${p.partial?'<span class="tag" style="background:#d9d9d9">Teilspur</span>':''}<small>${p.overlap?`Überlagerung auf ca. ${Math.round(p.ovShare*100)} % der Fläche – dort wird nicht gezählt. `:''}Leistenklarheit ${Math.round(p.coh*100)} % · Fläche ≈ ${p.size} Leistenabstände²${p.partial?' (klein – Teilspur, entsprechend weniger Minutien zu erwarten)':''}</small></li>`;}).join('');
+ $('glist').innerHTML=res.gloves.map(g=>{const V=glVerdict(g),P=Object.entries(g.probs||{}).filter(([k])=>k!=='Leer').sort((a,b)=>b[1]-a[1]);
+  const bars=P.slice(0,4).map(([k,v])=>`<div style="display:grid;grid-template-columns:9.5em 1fr 3em;gap:6px;align-items:center;font-size:14px"><span>${esc(MAT[k]||k)}</span><span style="height:10px;background:var(--line);border-radius:5px;overflow:hidden"><span style="display:block;height:100%;width:${Math.round(v*100)}%;background:#8a3ffc"></span></span><b style="text-align:right">${Math.round(v*100)} %</b></div>`).join('');
+  return `<li><b>H${g.id} – Handschuhspur:</b> <span class="tag g" style="${V.sure?'':'background:#9a9ca2'}">${esc(V.text)}</span><small>${esc(V.why)}</small><details style="margin-top:6px"><summary style="font-size:14px;cursor:pointer">Prozentwerte anzeigen</summary><div style="display:grid;gap:4px;margin:6px 0">${bars}</div><small>Ähnlichkeit zu nachgebildeten Testspuren, nicht an echten Spuren geprüft.</small></details></li>`;}).join('');
+ $('undo').disabled=!hist.length;}
+function renderS(fs){const r=sres,{w,h}=work;
+ if(!r.ok){$('sz').textContent='–';$('slist').innerHTML='';$('swarn').textContent='Keine Sohle erkannt – Kontrast oder Polarität prüfen.';return;}
+ const id=cx.getImageData(0,0,w,h),d=id.data;for(let i=0;i<w*h;i++)if(r.mask[i]&&(((i%w)+((i/w)|0))>>2)%3===0){d[4*i]=0;d[4*i+1]=120;d[4*i+2]=255;}cx.putImageData(id,0,0);
+ const a=r.axis;cx.strokeStyle='#d81e1e';cx.lineWidth=Math.max(2,fs/6);cx.beginPath();cx.moveTo(a.x0,a.y0);cx.lineTo(a.x1,a.y1);cx.stroke();
+ for(const [x,y] of [[a.x0,a.y0],[a.x1,a.y1]]){cx.beginPath();cx.arc(x,y,fs/2,0,7);cx.stroke();}
+ if(calPts.length){cx.strokeStyle='#f08a00';cx.fillStyle='#f08a00';for(const p of calPts){cx.beginPath();cx.arc(p.x,p.y,fs/2.5,0,7);cx.fill();}
+  if(calPts.length===2){cx.beginPath();cx.moveTo(calPts[0].x,calPts[0].y);cx.lineTo(calPts[1].x,calPts[1].y);cx.stroke();}}
+ if(autoCal&&cal===autoCal.cal&&!calPts.length){const R=autoCal.R,L=Math.hypot(R.x1-R.x0,R.y1-R.y0),ux=(R.x1-R.x0)/L,uy=(R.y1-R.y0)/L,step=1/cal;cx.strokeStyle='#d81e1e';cx.lineWidth=Math.max(1.5,fs/10);
+  for(let t=0,k=0;t<=L;t+=step,k++){const x=R.x0+ux*t,y=R.y0+uy*t,len=R.width*(k%5===0?0.9:0.6);cx.beginPath();cx.moveTo(x-uy*len,y+ux*len);cx.lineTo(x+uy*len,y-ux*len);cx.stroke();}}
+ let L='–',B='–';
+ if(cal){const Lc=r.lengthPx*cal*0.98,Bc=r.widthPx*cal*0.96;L=Lc.toFixed(1)+' cm';B=Bc.toFixed(1)+' cm';
+  const eu=1.5*(Lc-1.8);$('sz').textContent=r.partial?'Teilspur':`EU ${Math.round(eu-1.5)}–${Math.round(eu+1.5)}`;
+  $('szH').textContent=r.partial?(r.touch?'Sohle reicht bis an den Bildrand – Größe nicht bestimmbar.':`Form passt nicht zu einer ganzen Sohle (Länge/Breite ${r.ratio}, ganze Sohle meist 2,2–3,4) – vermutlich Teilspur, keine Größe.`):`Mittelwert ≈ EU ${eu.toFixed(1)}. Spanne, weil Sohlenlänge je nach Modell 1–3 cm über der Leistenlänge liegt; Rutschen/Abrollen kann die Spur verlängern.`;}
+ else{$('sz').textContent='–';$('szH').textContent=calMode?`Punkt ${calPts.length+1} von 2 auf dem Lineal antippen.`:'Für die Größe braucht die App einen Maßstab im Bild.';}
+ tagBox(cal?`Sohle ${L}`:`Sohle ${Math.round(r.lengthPx/work.sc)} px`,Math.min(a.x0,a.x1),Math.min(a.y0,a.y1)-6,'#d81e1e',fs);
+ const items=[['Sohlenlänge',L],['Größte Breite',B],['Absatz',r.gap?'abgesetzt':'durchgehende Sohle'],['Profilelemente',`${r.elem} · ${r.coarse} · ${r.elements} Elemente`],['Elementmaße',cal&&r.elLong?`typisch ${(r.elLong*cal*10).toFixed(1)} × ${(r.elShort*cal*10).toFixed(1)} mm (± ca. 1–2 mm) · aus ${r.elUsed} ganzen Elementen, ${r.elCut} angeschnittene am Rand ausgelassen${r.elUsed<5?' – zu wenige für verlässliche Maße':''}`:'mit Maßstab in mm'],['Raster',r.raster||'kein regelmäßiges Raster'],['Schuhtyp (Hinweis)',r.hint]];
+ $('slist').innerHTML=items.map(([k,v])=>`<li><b>${k}</b><small>${esc(v)}</small></li>`).join('');
+ $('swarn').textContent=(r.partial?'Teilspur: Profil und Elementmaße sind verwertbar, die Größe nicht. ':'')+(autoCal&&cal===autoCal.cal?`Maßstab automatisch erkannt (1 cm ≈ ${autoCal.pxPerCm.toFixed(1)} px) – bitte an den roten cm-Strichen am Lineal prüfen, sonst manuell setzen.`:!cal&&!calMode?'Kein Maßstab automatisch erkannt – bitte manuell setzen.':'');}
+function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height};}
+cv.addEventListener('pointerdown',e=>{const p=pos(e);
+ if(sres&&calMode){calPts.push(p);if(calPts.length===2){calMode=false;applyCal();}render();return;}
+ if(!res)return;const M=res.minutiae,R=Math.max(8,res.period*0.9);hist.push(M.slice());
+ if(mode==='del'){let bi=-1,bd=R*R;M.forEach((m,i)=>{const d=(m.x-p.x)**2+(m.y-p.y)**2;if(d<bd){bd=d;bi=i;}});if(bi<0){hist.pop();return;}M.splice(bi,1);}
+ else{const x=Math.round(p.x),y=Math.round(p.y);M.push({x,y,t:mode,s:res.labels[y*work.w+x]||0});}render();});
+function applyCal(){if(calPts.length<2)return;const d=Math.hypot(calPts[0].x-calPts[1].x,calPts[0].y-calPts[1].y),cm=+$('calCm').value;cal=d>5&&cm>0?cm/d:null;}
+$('cal').onclick=()=>{if(!sres)return;calMode=true;calPts=[];cal=null;render();};
+$('calCm').oninput=()=>{applyCal();render();};
+$('undo').onclick=()=>{if(hist.length){res.minutiae=hist.pop();render();}};
+const modes={mDel:'del',mE:'E',mB:'B'},views={vO:'O',vEn:'En',vS:'S'};
+for(const id in modes)$(id).onclick=()=>{mode=modes[id];for(const k in modes)$(k).setAttribute('aria-pressed',k===id);};
+for(const id in views)$(id).onclick=()=>{view=views[id];for(const k in views)$(k).setAttribute('aria-pressed',k===id);render();};
+for(const[id,t]of[['tF','F'],['tS','S']])$(id).onclick=()=>{tab=t;$('tF').setAttribute('aria-pressed',t==='F');$('tS').setAttribute('aria-pressed',t==='S');go();};
+$('nums').onchange=render;
+let top_=false;try{top_=window.self===window.top;}catch(e){}
+
+function showBar(){if(!top_)return;$('saveBar').hidden=false;$('sbYes').disabled=false;$('sbYes').textContent='Speichern';window.scrollTo({top:0,behavior:'instant'});}
+function resultLines(){const t=[new Date().toLocaleString('de-DE')];
+ if(res){t.push(`Daktspuren: ${$('nP').textContent} · Minutien gesamt: ${res.minutiae.length}`);for(const p of res.prints){const c=res.minutiae.filter(m=>m.s===p.id);t.push(`Spur ${p.id}: ${c.length} Minutien · ${p.pattern}${p.overlap?' · überlagert':''}${p.partial?' · Teilspur':''}`);}for(const g of res.gloves)t.push(`H${g.id}: Handschuhspur – ${glVerdict(g).text}`);}
+ if(sres&&sres.ok){t.push(`Schuhspur: ${$('sz').textContent}`);for(const li of $('slist').querySelectorAll('li'))t.push(li.innerText.replace(/\n/g,': '));}
+ return t;}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
+async function saveAll(){$('sbYes').disabled=true;$('sbYes').textContent='Speichere …';
+ const L=resultLines(),fs=Math.max(16,Math.round(cv.width/45)),lh=fs*1.4,ex=document.createElement('canvas');ex.width=cv.width;ex.height=cv.height+Math.ceil(L.length*lh+fs);
+ const x=ex.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,ex.width,ex.height);x.drawImage(cv,0,0);x.fillStyle='#111';x.font=`${fs}px IBM Plex Sans,sans-serif`;
+ L.forEach((s,i)=>x.fillText(s,10,cv.height+lh*(i+1)));
+ const stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+ const blob=await new Promise(r=>ex.toBlob(r,'image/png'));dl(blob,`auswertung_${stamp}.png`);
+ if(origBlob&&$('lvOrig').checked){await new Promise(r=>setTimeout(r,600));const ext=(origBlob.type||'').includes('png')?'png':'jpg';dl(origBlob,`original_${stamp}.${ext}`);}
+ $('saveBar').hidden=true;$('step').textContent='Gespeichert im Download-Ordner'+(origBlob&&$('lvOrig').checked?' (Auswertung + Original).':'.');}
+$('sbYes').onclick=saveAll;
+$('sbNo').onclick=()=>{$('saveBar').hidden=true;$('step').textContent='Verworfen.';if(srcKind==='live'&&top_)liveOpen();};
+const saveImg=()=>{cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='spur_'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.png';document.body.appendChild(a);a.click();a.remove();});};
+$('save').onclick=saveImg;$('save2').onclick=saveImg;
+// ---------- Live-Kamera ----------
+const LV={stream:null,track:null,timer:0,prev:null,ok:0,torch:false,ch:'gray',chT:0,maxSharp:[],busy:false};
+const lvAn=document.createElement('canvas'),lvAx=lvAn.getContext('2d',{willReadFrequently:true});
+async function liveOpen(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){liveFail('Live-Kamera wird hier nicht unterstützt.');return;}
+ $('live').hidden=false;$('lvHint').textContent='Kamera startet …';
+ try{LV.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}}});}
+ catch(e){$('live').hidden=true;liveFail('Kamera nicht verfügbar ('+(e.name||'Fehler')+'). Im claude.ai-Viewer ist die Live-Kamera gesperrt – Offline-Datei nutzen oder „Foto aufnehmen“.');return;}
+ LV.track=LV.stream.getVideoTracks()[0];const v=$('lvV');v.srcObject=LV.stream;await v.play().catch(()=>{});
+ let caps={};try{caps=LV.track.getCapabilities?LV.track.getCapabilities():{};}catch(e){}
+ $('lvTorch').hidden=!caps.torch;
+ if(caps.exposureCompensation){const e=$('lvExp');e.min=caps.exposureCompensation.min;e.max=caps.exposureCompensation.max;e.step=caps.exposureCompensation.step||0.1;e.value=0;$('lvExpL').hidden=false;}
+ if(caps.focusMode&&caps.focusMode.includes('continuous'))LV.track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
+ const st=LV.track.getSettings?LV.track.getSettings():{};$('lvInfo').textContent=`${st.width||'?'}×${st.height||'?'} px${window.ImageCapture?' · Foto-Modus verfügbar':''}`;
+ LV.ok=0;LV.prev=null;LV.maxSharp=[];LV.chT=0;clearInterval(LV.timer);LV.timer=setInterval(liveTick,150);}
+function liveFail(t){$('step').textContent=t;}
+function liveClose(){clearInterval(LV.timer);if(LV.stream)LV.stream.getTracks().forEach(t=>t.stop());LV.stream=null;$('live').hidden=true;}
+function chanOf(d,i,ch){return ch==='r'?d[i]:ch==='g'?d[i+1]:ch==='b'?d[i+2]:.299*d[i]+.587*d[i+1]+.114*d[i+2];}
+function liveTick(){const v=$('lvV');if(LV.busy||!v.videoWidth)return;
+ const W=640,H=Math.round(640*v.videoHeight/v.videoWidth);lvAn.width=W;lvAn.height=H;lvAx.drawImage(v,0,0,W,H);
+ const d=lvAx.getImageData(0,0,W,H).data,cw=Math.round(W*0.5),chh=Math.round(H*0.5),x0=(W-cw)>>1,y0=(H-chh)>>1;
+ const MC_=MCm||(MCm=new Function($('core').textContent+';return MC')());
+ const crop=ch=>{const g=new Float32Array(cw*chh);for(let y=0;y<chh;y++)for(let x=0;x<cw;x++)g[y*cw+x]=chanOf(d,4*((y0+y)*W+x0+x),ch);return g;};
+ const clar=g=>{const o=MC_.orientation(g,cw,chh,6);let s=0;for(let i=0;i<o.coh.length;i++)s+=o.coh[i];return s/o.coh.length;};
+ // Kanal automatisch (alle ~1,2 s)
+ const sel=$('lvCh').value;if(sel!=='auto')LV.ch=sel;else if(Date.now()-LV.chT>1200){LV.chT=Date.now();let best=-1;for(const c of['gray','r','g','b']){const g=crop(c);let m=0,q=0;for(const v2 of g){m+=v2;q+=v2*v2;}m/=g.length;const sd=Math.sqrt(Math.max(0,q/g.length-m*m));const sc=clar(g)*sd;if(sc>best){best=sc;LV.ch=c;}}}
+ const g=crop(LV.ch),n=g.length;let m=0,q=0,hi=0,lo=0;for(const v2 of g){m+=v2;q+=v2*v2;if(v2>=250)hi++;if(v2<=5)lo++;}m/=n;const sd=Math.sqrt(Math.max(0,q/n-m*m));
+ let lap=0;for(let y=1;y<chh-1;y++)for(let x=1;x<cw-1;x++){const i=y*cw+x,l=4*g[i]-g[i-1]-g[i+1]-g[i-cw]-g[i+cw];lap+=l*l;}lap/=n;const sharp=lap/(sd*sd+1);
+ let mot=0;if(LV.prev&&LV.prev.length===n){for(let i=0;i<n;i+=3)mot+=Math.abs(g[i]-LV.prev[i]);mot=mot/(n/3)/(sd+1);}else mot=1;LV.prev=g;
+ LV.maxSharp.push(sharp);if(LV.maxSharp.length>20)LV.maxSharp.shift();const mx=Math.max(...LV.maxSharp);
+ const finger=tab==='F',cl=finger?clar(g):1;
+ const Q={ruhe:mot<0.12,belichtung:hi/n<0.02&&lo/n<0.05&&m>40&&m<225,kontrast:sd>14,schaerfe:sharp>=0.8*mx&&sharp>0.05,leisten:!finger||cl>0.35};
+ let hint='Gut – halten …';
+ if(!Q.ruhe)hint='Ruhig halten';else if(hi/n>=0.02)hint='Zu hell / spiegelt – Licht flacher halten';else if(m<=40||lo/n>=0.05)hint='Zu dunkel – Licht an';
+ else if(!Q.kontrast)hint='Zu wenig Kontrast – Licht seitlich (Streiflicht)';else if(!Q.schaerfe)hint='Unscharf – Abstand ändern oder antippen';else if(!Q.leisten)hint='Keine Leisten erkannt – näher heran, Spur mittig';
+ const all=Object.values(Q).every(Boolean);LV.ok=all?LV.ok+1:0;
+ $('lvHint').textContent=hint;$('lvBarF').style.width=Math.min(100,LV.ok/5*100)+'%';
+ const lab={ruhe:'Ruhe',belichtung:'Belichtung',kontrast:'Kontrast',schaerfe:'Schärfe',leisten:'Leisten'};
+ $('lvQ').innerHTML=Object.keys(Q).filter(k=>finger||k!=='leisten').map(k=>`<span><i style="background:${Q[k]?'#1f9d3a':'#d81e1e'}"></i>${lab[k]}</span>`).join('')+`<span style="color:#aaa">Kanal: ${{gray:'Grau',r:'Rot',g:'Grün',b:'Blau'}[LV.ch]}</span>`;
+ // Filtervorschau
+ const c=$('lvC');if($('lvFilt').checked){c.width=W;c.height=H;const gg=new Float32Array(W*H);for(let i=0;i<W*H;i++)gg[i]=chanOf(d,4*i,LV.ch);const e=MC_.clahe(gg,W,H,3);const im=lvAx.createImageData(W,H);
+  for(let i=0;i<W*H;i++){const v2=$('inv').checked?255-e[i]:e[i];im.data[4*i]=im.data[4*i+1]=im.data[4*i+2]=v2;im.data[4*i+3]=255;}c.getContext('2d').putImageData(im,0,0);c.hidden=false;}else c.hidden=true;
+ if(all&&LV.ok>=5&&$('lvAuto').checked)liveShoot();}
+async function liveShoot(){if(LV.busy)return;LV.busy=true;const v=$('lvV'),W=v.videoWidth,H=v.videoHeight,N=+$('lvAvg').value;$('lvHint').textContent='Aufnahme … nicht bewegen';
+ try{
+  const fc=document.createElement('canvas');fc.width=W;fc.height=H;const fx=fc.getContext('2d',{willReadFrequently:true});
+  const acc=new Float32Array(W*H*3);let single=null;
+  for(let k=0;k<N;k++){fx.drawImage(v,0,0,W,H);const d=fx.getImageData(0,0,W,H).data;if(k===0)single=new ImageData(new Uint8ClampedArray(d),W,H);for(let i=0,j=0;i<d.length;i+=4,j+=3){acc[j]+=d[i];acc[j+1]+=d[i+1];acc[j+2]+=d[i+2];}if(k<N-1)await new Promise(r=>setTimeout(r,70));}
+  // Original: Vollauflösung über ImageCapture, sonst erstes Einzelbild
+  let orig=null;try{if(window.ImageCapture)orig=await new ImageCapture(LV.track).takePhoto();}catch(e){}
+  if(!orig){fx.putImageData(single,0,0);orig=await new Promise(r=>fc.toBlob(r,'image/png'));}
+  origBlob=orig;srcKind='live';
+  // Auswertebild: gemittelt, gewählter Kanal
+  const out=fx.createImageData(W,H);for(let i=0,j=0;i<out.data.length;i+=4,j+=3){const r=acc[j]/N,gg=acc[j+1]/N,b=acc[j+2]/N,val=LV.ch==='r'?r:LV.ch==='g'?gg:LV.ch==='b'?b:.299*r+.587*gg+.114*b;out.data[i]=out.data[i+1]=out.data[i+2]=val;out.data[i+3]=255;}
+  fx.putImageData(out,0,0);liveClose();img=fc;
+  capInfo=`Aufgenommen: ${N} Bild(er) gemittelt, Kanal ${{gray:'Grau',r:'Rot',g:'Grün',b:'Blau'}[LV.ch]}. `;go();
+ }catch(e){$('lvHint').textContent='Aufnahme fehlgeschlagen';}
+ LV.busy=false;}
+$('liveBtn').onclick=liveOpen;$('lvClose').onclick=liveClose;$('lvShot').onclick=liveShoot;
+$('lvTorch').onclick=()=>{LV.torch=!LV.torch;LV.track.applyConstraints({advanced:[{torch:LV.torch}]}).catch(()=>{});$('lvTorch').textContent=LV.torch?'Licht an':'Licht aus';};
+$('lvExp').oninput=()=>LV.track&&LV.track.applyConstraints({advanced:[{exposureCompensation:+$('lvExp').value}]}).catch(()=>{});
+$('lvVw').addEventListener('pointerdown',e=>{if(!LV.track)return;const r=$('lvV').getBoundingClientRect();const pt={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
+ LV.track.applyConstraints({advanced:[{pointsOfInterest:[pt],focusMode:'single-shot'}]}).then(()=>setTimeout(()=>LV.track&&LV.track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{}),1500)).catch(()=>{});});
+if(top_&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)setTimeout(liveOpen,300);
+
+$('st').oninput=()=>$('stV').textContent=(+$('st').value).toFixed(1);
+for(const id of['st','inv','gab','cla'])$(id).addEventListener('change',go);
+$('copy').onclick=async()=>{if(!res)return;const t=[`Daktspuren: ${$('nP').textContent}, Minutien gesamt: ${res.minutiae.length}`,...res.prints.map(p=>{const c=res.minutiae.filter(m=>m.s===p.id);return `Spur ${p.id}: ${c.length} Minutien${p.overlap?' (überlagert)':''}, Grundmuster: ${p.pattern}`;}),...res.gloves.map(g=>`H${g.id}: Handschuhspur – ${glVerdict(g).text}`)].join('\n');
+ try{await navigator.clipboard.writeText(t);$('copy').textContent='Kopiert';}catch(e){$('copy').textContent='Kopieren nicht möglich';}setTimeout(()=>$('copy').textContent='Ergebnis kopieren',2500);};
+}
+</script></body></html>
